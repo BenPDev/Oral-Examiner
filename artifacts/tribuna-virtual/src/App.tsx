@@ -1,5 +1,6 @@
 import { Switch, Route } from 'wouter';
 import { useLocation } from 'wouter';
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Login from './pages/Login';
@@ -11,6 +12,12 @@ import Report from './pages/Report';
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { session, loading } = useAuth();
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !session) {
+      setLocation('/login');
+    }
+  }, [loading, session, setLocation]);
 
   if (loading) {
     return (
@@ -24,7 +31,6 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   }
 
   if (!session) {
-    setLocation('/login');
     return null;
   }
 
