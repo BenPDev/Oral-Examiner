@@ -6,37 +6,45 @@ import { authenticateRequest } from '../lib/supabase-server';
 
 const router = Router();
 
-const difficultySchema = z.enum(['Padrao', 'Dificil', 'Banca Real']);
-const difficultyLegacySchema = z.enum(['facil', 'medio', 'dificil']);
+const DB_DIFFICULTIES = ['Padrão', 'Difícil', 'Banca Real'] as const;
+type DbDifficulty = typeof DB_DIFFICULTIES[number];
 
 const questionBankSchema = z.object({
   questions: z.array(z.object({
     question_text: z.string(),
     ideal_answer: z.string(),
     topic: z.string(),
-    difficulty: z.enum(['Padrao', 'Dificil', 'Banca Real']),
+    difficulty: z.enum(['Padrão', 'Difícil', 'Banca Real']),
   }))
 });
 
-const difficultyPromptMap: Record<z.infer<typeof difficultySchema>, string> = {
-  Padrao: 'médio',
-  Dificil: 'difícil',
-  'Banca Real': 'banca real',
+const difficultyPromptMap: Record<DbDifficulty, string> = {
+  'Padrão': 'médio',
+  'Difícil': 'difícil',
+  'Banca Real': 'banca real — questões abertas exigentes com fundamentação detalhada',
 };
 
-const difficultyToDbMap: Record<z.infer<typeof difficultySchema>, string> = {
-  Padrao: 'Padrao',
-  Dificil: 'Dificil',
-  'Banca Real': 'Banca Real',
-};
+function normalizeDifficulty(raw: unknown): DbDifficulty | null {
+  if (typeof raw !== 'string') return null;
+  const upper = raw.trim();
 
-const normalizeDifficulty = (value: unknown): z.infer<typeof difficultySchema> | null => {
-  const modern = difficultySchema.safeParse(value);
-  if (modern.success) return modern.data;
-  const legacy = difficultyLegacySchema.safeParse(value);
-  if (!legacy.success) return null;
-  return legacy.data === 'medio' ? 'Padrao' : legacy.data === 'dificil' ? 'Dificil' : 'Padrao';
-};
+  const exactMap: Record<string, DbDifficulty> = {
+    'Padrão': 'Padrão',
+    'Padrao': 'Padrão',
+    'padrao': 'Padrão',
+    'facil': 'Padrão',
+    'Facil': 'Padrão',
+    'Difícil': 'Difícil',
+    'Dificil': 'Difícil',
+    'dificil': 'Difícil',
+    'medio': 'Difícil',
+    'Medio': 'Difícil',
+    'Banca Real': 'Banca Real',
+    'banca real': 'Banca Real',
+  };
+
+  return exactMap[upper] ?? null;
+}
 
 router.post('/', async (req: Request, res: Response) => {
   const auth = await authenticateRequest(req.headers.authorization);
@@ -45,11 +53,13 @@ router.post('/', async (req: Request, res: Response) => {
     return;
   }
   const { user, supabase } = auth;
-  const difficulty = normalizeDifficulty(req.body.difficulty);
   const { subject, questionsCount = 4 } = req.body;
+  const difficulty = normalizeDifficulty(req.body.difficulty);
+
+  req.log.info({ raw_difficulty: req.body.difficulty, normalized: difficulty }, '[session-start] difficulty received');
 
   if (!subject || !difficulty) {
-    res.status(400).json({ error: 'Missing or invalid subject or difficulty' });
+    res.status(400).json({ error: `Missing or invalid subject or difficulty. Received: "${req.body.difficulty}"` });
     return;
   }
 
@@ -59,16 +69,18 @@ router.post('/', async (req: Request, res: Response) => {
       schema: questionBankSchema,
       prompt: `Voce e um examinador de concurso para Delegado de Policia.
 Gere ${questionsCount} questoes de prova oral sobre: "${subject}".
-Dificuldade: ${difficultyPromptMap[difficulty]}.
+Nivel de dificuldade: ${difficultyPromptMap[difficulty]}.
 Cada questao deve ter uma resposta-modelo (ideal_answer) completa baseada na legislacao brasileira.
 As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.
 
-IMPORTANTE: a dificuldade de cada questao no JSON deve ser exatamente um destes valores: "Padrao", "Dificil", "Banca Real".`,
+IMPORTANTE: o campo difficulty de cada questao no JSON deve ser exatamente um destes valores: "Padrão", "Difícil", "Banca Real".`,
     });
+
+    req.log.info({ difficulty }, '[session-start] inserting session with difficulty');
 
     const { data: session, error: sessionError } = await supabase
       .from('sessions')
-      .insert({ user_id: user.id, subject, difficulty: difficultyToDbMap[difficulty], questions_count: object.questions.length })
+      .insert({ user_id: user.id, subject, difficulty, questions_count: object.questions.length })
       .select()
       .single();
 

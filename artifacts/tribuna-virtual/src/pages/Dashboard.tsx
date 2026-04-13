@@ -38,8 +38,7 @@ export default function Dashboard() {
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 
-  const difficultyLabel = (d: string) =>
-    d === 'Padrao' ? 'Padrão' : d === 'Banca Real' ? 'Banca Real' : d;
+  const difficultyLabel = (d: string) => d;
 
   const completedCount = sessions.filter(s => s.status === 'completed').length;
   const avgScore = sessions.length > 0 ? Math.round((completedCount / sessions.length) * 100) : 0;

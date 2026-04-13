@@ -13,9 +13,9 @@ const SUBJECTS = [
 ];
 
 const DIFFICULTIES = [
-  { id: 'facil', label: 'Padrão', desc: 'Questões de nível médio, conceitos fundamentais', color: '#2D9B5A' },
-  { id: 'medio', label: 'Difícil', desc: 'Casos complexos, jurisprudência avançada', color: '#F4A261' },
-  { id: 'dificil', label: 'Banca Real', desc: 'Simulação fiel de bancas examinadoras reais', color: '#E63946' },
+  { id: 'Padrão', label: 'Padrão', desc: 'Questões de nível médio, conceitos fundamentais', color: '#2D9B5A' },
+  { id: 'Difícil', label: 'Difícil', desc: 'Casos complexos, jurisprudência avançada', color: '#F4A261' },
+  { id: 'Banca Real', label: 'Banca Real', desc: 'Simulação fiel de bancas examinadoras reais', color: '#E63946' },
 ];
 
 const QUESTION_COUNTS = [3, 4, 5, 6, 8, 10];
