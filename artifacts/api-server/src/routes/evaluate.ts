@@ -80,7 +80,7 @@ Avalie cada resposta comparando com o gabarito ideal. Identifique:
 Gere uma nota final de 0 a 10 e feedback geral profissional.`;
 
     const { object } = await generateObject({
-      model: google('gemini-3.1-flashlite-preview'),
+      model: google('gemini-2.5-flash'),
       schema: evaluationSchema,
       prompt,
     });
