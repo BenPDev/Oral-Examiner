@@ -1,0 +1,64 @@
+import { Switch, Route } from 'wouter';
+import { useLocation } from 'wouter';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import SessionNew from './pages/SessionNew';
+import Session from './pages/Session';
+import Report from './pages/Report';
+
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { session, loading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  if (loading) {
+    return (
+      <div className="session-page">
+        <div className="grain-overlay" />
+        <div className="session-loading">
+          <div className="loading-spinner" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    setLocation('/login');
+    return null;
+  }
+
+  return <Component />;
+}
+
+function Router() {
+  const [location] = useLocation();
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+        <Switch>
+          <Route path="/login" component={Login} />
+          <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
+          <Route path="/session/new" component={() => <ProtectedRoute component={SessionNew} />} />
+          <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report} />} />
+          <Route path="/session/:id" component={() => <ProtectedRoute component={Session} />} />
+          <Route component={Login} />
+        </Switch>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Router />
+    </AuthProvider>
+  );
+}

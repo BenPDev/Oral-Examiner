@@ -1,0 +1,30 @@
+import { Router, Request, Response } from 'express';
+import { authenticateRequest } from '../lib/supabase-server';
+
+const router = Router();
+
+router.get('/', async (req: Request, res: Response) => {
+  const auth = await authenticateRequest(req.headers.authorization);
+  if (auth.error) {
+    res.status(401).json({ error: auth.error });
+    return;
+  }
+  const { user, supabase } = auth;
+
+  try {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('id, subject, difficulty, questions_count, status, created_at, completed_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+
+    if (error) throw error;
+    res.json(data || []);
+  } catch (error: any) {
+    req.log.error({ err: error }, '[sessions] error');
+    res.status(500).json({ error: error.message });
+  }
+});
+
+export default router;
