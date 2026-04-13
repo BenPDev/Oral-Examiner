@@ -7,13 +7,14 @@ import { authenticateRequest } from '../lib/supabase-server';
 const router = Router();
 
 const difficultySchema = z.enum(['Padrao', 'Dificil', 'Banca Real']);
+const difficultyLegacySchema = z.enum(['facil', 'medio', 'dificil']);
 
 const questionBankSchema = z.object({
   questions: z.array(z.object({
     question_text: z.string(),
     ideal_answer: z.string(),
     topic: z.string(),
-    difficulty: difficultySchema,
+    difficulty: z.enum(['Padrao', 'Dificil', 'Banca Real']),
   }))
 });
 
@@ -23,6 +24,20 @@ const difficultyPromptMap: Record<z.infer<typeof difficultySchema>, string> = {
   'Banca Real': 'banca real',
 };
 
+const difficultyToDbMap: Record<z.infer<typeof difficultySchema>, string> = {
+  Padrao: 'Padrao',
+  Dificil: 'Dificil',
+  'Banca Real': 'Banca Real',
+};
+
+const normalizeDifficulty = (value: unknown): z.infer<typeof difficultySchema> | null => {
+  const modern = difficultySchema.safeParse(value);
+  if (modern.success) return modern.data;
+  const legacy = difficultyLegacySchema.safeParse(value);
+  if (!legacy.success) return null;
+  return legacy.data === 'medio' ? 'Padrao' : legacy.data === 'dificil' ? 'Dificil' : 'Padrao';
+};
+
 router.post('/', async (req: Request, res: Response) => {
   const auth = await authenticateRequest(req.headers.authorization);
   if (auth.error) {
@@ -30,14 +45,13 @@ router.post('/', async (req: Request, res: Response) => {
     return;
   }
   const { user, supabase } = auth;
-  const { subject, difficulty, questionsCount = 4 } = req.body;
+  const difficulty = normalizeDifficulty(req.body.difficulty);
+  const { subject, questionsCount = 4 } = req.body;
 
-  if (!subject || !difficulty || !difficultySchema.safeParse(difficulty).success) {
+  if (!subject || !difficulty) {
     res.status(400).json({ error: 'Missing or invalid subject or difficulty' });
     return;
   }
-
-  const difficultyLabel = difficulty as z.infer<typeof difficultySchema>;
 
   try {
     const { object } = await generateObject({
@@ -45,7 +59,7 @@ router.post('/', async (req: Request, res: Response) => {
       schema: questionBankSchema,
       prompt: `Voce e um examinador de concurso para Delegado de Policia.
 Gere ${questionsCount} questoes de prova oral sobre: "${subject}".
-Dificuldade: ${difficultyPromptMap[difficultyLabel]}.
+Dificuldade: ${difficultyPromptMap[difficulty]}.
 Cada questao deve ter uma resposta-modelo (ideal_answer) completa baseada na legislacao brasileira.
 As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.
 
@@ -54,7 +68,7 @@ IMPORTANTE: a dificuldade de cada questao no JSON deve ser exatamente um destes 
 
     const { data: session, error: sessionError } = await supabase
       .from('sessions')
-      .insert({ user_id: user.id, subject, difficulty: difficultyLabel, questions_count: object.questions.length })
+      .insert({ user_id: user.id, subject, difficulty: difficultyToDbMap[difficulty], questions_count: object.questions.length })
       .select()
       .single();
 
