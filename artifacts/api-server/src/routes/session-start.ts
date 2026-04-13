@@ -6,14 +6,22 @@ import { authenticateRequest } from '../lib/supabase-server';
 
 const router = Router();
 
+const difficultySchema = z.enum(['Padrao', 'Dificil', 'Banca Real']);
+
 const questionBankSchema = z.object({
   questions: z.array(z.object({
     question_text: z.string(),
     ideal_answer: z.string(),
     topic: z.string(),
-    difficulty: z.enum(['facil', 'medio', 'dificil']),
+    difficulty: difficultySchema,
   }))
 });
+
+const difficultyPromptMap: Record<z.infer<typeof difficultySchema>, string> = {
+  Padrao: 'médio',
+  Dificil: 'difícil',
+  'Banca Real': 'banca real',
+};
 
 router.post('/', async (req: Request, res: Response) => {
   const auth = await authenticateRequest(req.headers.authorization);
@@ -24,10 +32,12 @@ router.post('/', async (req: Request, res: Response) => {
   const { user, supabase } = auth;
   const { subject, difficulty, questionsCount = 4 } = req.body;
 
-  if (!subject || !difficulty) {
-    res.status(400).json({ error: 'Missing subject or difficulty' });
+  if (!subject || !difficulty || !difficultySchema.safeParse(difficulty).success) {
+    res.status(400).json({ error: 'Missing or invalid subject or difficulty' });
     return;
   }
+
+  const difficultyLabel = difficulty as z.infer<typeof difficultySchema>;
 
   try {
     const { object } = await generateObject({
@@ -35,14 +45,16 @@ router.post('/', async (req: Request, res: Response) => {
       schema: questionBankSchema,
       prompt: `Voce e um examinador de concurso para Delegado de Policia.
 Gere ${questionsCount} questoes de prova oral sobre: "${subject}".
-Dificuldade: ${difficulty}.
+Dificuldade: ${difficultyPromptMap[difficultyLabel]}.
 Cada questao deve ter uma resposta-modelo (ideal_answer) completa baseada na legislacao brasileira.
-As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.`,
+As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.
+
+IMPORTANTE: a dificuldade de cada questao no JSON deve ser exatamente um destes valores: "Padrao", "Dificil", "Banca Real".`,
     });
 
     const { data: session, error: sessionError } = await supabase
       .from('sessions')
-      .insert({ user_id: user.id, subject, difficulty, questions_count: object.questions.length })
+      .insert({ user_id: user.id, subject, difficulty: difficultyLabel, questions_count: object.questions.length })
       .select()
       .single();
 
