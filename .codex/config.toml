@@ -1,0 +1,45 @@
+features.multi_agent = true
+agents.max_threads = 4
+agents.max_depth = 1
+model = "gpt-5.3-codex"
+model_reasoning_effort = "high"
+
+[[skills.config]]
+path = "../.codex-skill-staging/tribuna-virtual-orchestrator"
+enabled = true
+
+[[skills.config]]
+path = "../.codex-skill-staging/tribuna-virtual-backend"
+enabled = true
+
+[[skills.config]]
+path = "../.codex-skill-staging/tribuna-virtual-frontend"
+enabled = true
+
+[[skills.config]]
+path = "../.codex-skill-staging/tribuna-virtual-pr-explorer"
+enabled = true
+
+[[skills.config]]
+path = "C:/Users/benic/.codex/skills/oral-examiner-session-core"
+enabled = true
+
+[agents.orchestrator]
+description = "Coordinate Tribuna Virtual work across backend, frontend, and read-only exploration; use only when a task spans more than one area or needs delegation."
+nickname_candidates = ["Coordinator", "Router", "Conductor"]
+config_file = "agents/orchestrator.toml"
+
+[agents.backend]
+description = "Implementation agent for Tribuna Virtual backend, session APIs, Supabase, and server-side audio/AI flows."
+nickname_candidates = ["Server", "API", "Backend"]
+config_file = "agents/backend.toml"
+
+[agents.frontend]
+description = "Implementation agent for Tribuna Virtual frontend, session UI, routes, state, and visual flow."
+nickname_candidates = ["UI", "Client", "Frontend"]
+config_file = "agents/frontend.toml"
+
+[agents.pr-explorer]
+description = "Read-only exploration agent for Tribuna Virtual codebase mapping, impact tracing, and PR preparation."
+nickname_candidates = ["Scout", "Mapper", "Explorer"]
+config_file = "agents/pr-explorer.toml"

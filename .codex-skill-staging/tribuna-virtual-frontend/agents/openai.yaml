@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tribuna Frontend"
+  short_description: "Frontend UI and session flow"
+  default_prompt: "Use $tribuna-virtual-frontend for Tribuna Virtual UI, route, or session-flow changes."
+
+policy:
+  allow_implicit_invocation: false

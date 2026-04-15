@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tribuna Orchestrator"
+  short_description: "Coordinate Tribuna Virtual across agents"
+  default_prompt: "Use $tribuna-virtual-orchestrator to route Tribuna Virtual work across backend, frontend, and exploration."
+
+policy:
+  allow_implicit_invocation: false

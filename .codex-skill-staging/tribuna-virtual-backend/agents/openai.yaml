@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tribuna Backend"
+  short_description: "Backend and session-flow implementation"
+  default_prompt: "Use $tribuna-virtual-backend for Tribuna Virtual API, Supabase, or session-flow changes."
+
+policy:
+  allow_implicit_invocation: false

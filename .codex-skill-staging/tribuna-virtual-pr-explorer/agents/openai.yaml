@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tribuna PR Explorer"
+  short_description: "Read-only impact mapping"
+  default_prompt: "Use $tribuna-virtual-pr-explorer to map impact and risks before editing Tribuna Virtual."
+
+policy:
+  allow_implicit_invocation: false
