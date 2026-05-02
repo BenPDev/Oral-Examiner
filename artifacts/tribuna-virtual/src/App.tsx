@@ -53,12 +53,14 @@ function Router() {
         transition={{ duration: 0.18 }}
       >
         <Switch>
-          <Route path="/login" component={Login} />
+          <Route path="/login"             component={Login} />
+          {/* Pages WITH sidebar */}
           <Route path="/dashboard"          component={() => <ProtectedRoute component={Dashboard}  shell />} />
           <Route path="/historico"          component={() => <ProtectedRoute component={Historico}  shell />} />
           <Route path="/perfil"             component={() => <ProtectedRoute component={Perfil}     shell />} />
-          <Route path="/session/new"        component={() => <ProtectedRoute component={SessionNew} />} />
-          <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report}     />} />
+          <Route path="/session/new"        component={() => <ProtectedRoute component={SessionNew} shell />} />
+          <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report}     shell />} />
+          {/* Session in progress — fullscreen, no sidebar */}
           <Route path="/session/:id"        component={() => <ProtectedRoute component={Session}    />} />
           <Route component={Login} />
         </Switch>

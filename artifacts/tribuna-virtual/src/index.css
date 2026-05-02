@@ -405,29 +405,17 @@ button { font-family: inherit; }
 
 /* ── SESSION NEW ── */
 .session-new-page {
-  min-height: 100vh;
-  background: var(--bg);
   position: relative;
 }
 
-.session-new-header {
-  padding: 24px 40px 0;
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-.session-new-title {
-  font-family: var(--font-title);
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--text-high);
-  margin: 8px 0 4px;
+.session-new-intro {
+  margin-bottom: 24px;
 }
 
 .session-new-subtitle {
   font-size: 0.85rem;
   color: var(--text-muted);
-  margin-bottom: 32px;
+  margin: 0;
 }
 
 .session-new-content {
@@ -1055,33 +1043,20 @@ button { font-family: inherit; }
 
 /* ── REPORT PAGE ── */
 .report-page {
-  min-height: 100vh;
-  background: var(--bg);
   position: relative;
 }
 
-.report-header {
-  padding: 32px 40px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-low);
+.report-intro {
+  margin-bottom: 20px;
+}
+
+.report-error-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
   text-align: center;
-}
-
-.report-logo {
-  font-family: var(--font-title);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-}
-
-.report-title {
-  font-family: var(--font-title);
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--text-high);
-  margin-bottom: 6px;
 }
 
 .report-subtitle {
@@ -1613,8 +1588,10 @@ button { font-family: inherit; }
 
 .app-sidebar {
   position: fixed;
-  inset-y: 0;
+  top: 0;
+  bottom: 0;
   left: 0;
+  height: 100vh;
   z-index: 40;
   width: var(--sidebar-w);
   transition: width 280ms var(--ease-out);

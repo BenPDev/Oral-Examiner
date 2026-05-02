@@ -179,13 +179,7 @@ export default function SessionNew() {
 
   return (
     <div className="session-new-page">
-      <div className="grain-overlay" />
-
-      <div className="session-new-header">
-        <button className="btn-back cursor-pointer" onClick={() => navigate('/dashboard')}>
-          ← Dashboard
-        </button>
-        <h1 className="session-new-title">Nova Simulação</h1>
+      <div className="session-new-intro">
         <p className="session-new-subtitle">Configure sua prova oral</p>
       </div>
 

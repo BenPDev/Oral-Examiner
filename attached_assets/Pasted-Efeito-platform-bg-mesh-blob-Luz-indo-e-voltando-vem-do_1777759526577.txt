@@ -1,0 +1,143 @@
+Efeito = platform-bg + mesh-blob. Luz indo e voltando vem dos blobs borrados animados. Base mora em src/components/layout/DashboardLayout.tsx e src/index.css.
+
+O que é
+
+platform-bg: camada fixa no fundo, com 2 radial-gradient escuros.
+mesh-blob: 2 divs gigantes, circulares, com filter: blur(...).
+cada blob usa animation: platform-drift-* ... infinite.
+platform-noise: ruído por cima. Não faz luz mover. Só textura.
+sensação de “luz vai e volta” = blob translúcido + blur pesado + animação lenta de translate3d + scale.
+Onde está
+
+render do fundo: DashboardLayout.tsx
+classes base: index.css
+keyframes:
+platform-drift-1
+platform-drift-2
+Implementação igual
+
+Coloque camada fixa no root do layout.
+Dentro dela, renderize 2 blobs absolutos.
+Aplique blur grande.
+Anime com keyframes lentos.
+Opcional: adicione ruído por cima.
+JSX
+
+export function AmbientBackground() {
+  return (
+    <>
+      <div className="platform-bg" aria-hidden="true">
+        <div
+          className="mesh-blob blob-1"
+          style={{
+            background: "radial-gradient(circle, hsl(200 80% 60% / 0.18) 0%, transparent 70%)",
+          }}
+        />
+        <div
+          className="mesh-blob blob-2"
+          style={{
+            background: "radial-gradient(circle, hsl(220 30% 100% / 0.08) 0%, transparent 70%)",
+          }}
+        />
+      </div>
+
+      <div className="platform-noise" aria-hidden="true" />
+    </>
+  );
+}
+CSS
+
+.platform-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 8%, rgba(255,255,255,0.03) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 50% at 82% 92%, rgba(255,255,255,0.02) 0%, transparent 65%),
+    hsl(222 28% 8%);
+}
+
+.mesh-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(96px);
+  backface-visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+.blob-1 {
+  width: 70%;
+  height: 65%;
+  top: -18%;
+  right: -15%;
+  opacity: 0.16;
+  animation: platform-drift-1 14s ease-in-out infinite;
+}
+
+.blob-2 {
+  width: 75%;
+  height: 65%;
+  bottom: -22%;
+  left: -12%;
+  opacity: 0.55;
+  animation: platform-drift-2 18s ease-in-out infinite;
+}
+
+.platform-noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  background-image:
+    radial-gradient(rgba(255,255,255,0.05) 0.7px, transparent 0.7px);
+  background-size: 180px 180px;
+}
+
+@keyframes platform-drift-1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-65vw, 45vh, 0) scale(1.2); }
+}
+
+@keyframes platform-drift-2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(70vw, -40vh, 0) scale(1.25); }
+}
+
+@media (max-width: 1024px) {
+  .platform-bg .mesh-blob {
+    filter: blur(64px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-bg .mesh-blob {
+    animation: none !important;
+  }
+}
+Como usar no layout
+
+<div className="min-h-screen relative bg-background">
+  <AmbientBackground />
+  <div className="relative z-10">
+    {children}
+  </div>
+</div>
+Se quiser mais parecido com “luz”
+
+use blob claro azul/branco, não cinza puro.
+mantenha opacity baixa.
+use blur entre 64px e 120px.
+movimento lento: 14s a 20s.
+não use muitos blobs. 2 basta.
+Resumo
+
+efeito não é imagem pronta.
+efeito não é vídeo.
+efeito = gradiente fixo + blobs borrados animados.
+parte que faz “vai e volta” = @keyframes platform-drift-1/2.

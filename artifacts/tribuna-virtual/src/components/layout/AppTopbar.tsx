@@ -1,17 +1,20 @@
 import { useAuth } from '../../hooks/useAuth';
 import { useLocation } from 'wouter';
 
-const PAGE_TITLES: Record<string, string> = {
-  '/dashboard': 'Painel',
-  '/historico': 'Histórico',
-  '/perfil':    'Perfil',
-};
+function getPageTitle(location: string): string {
+  if (location === '/dashboard') return 'Painel';
+  if (location === '/historico') return 'Histórico';
+  if (location === '/perfil') return 'Perfil';
+  if (location === '/session/new') return 'Nova Simulação';
+  if (location.startsWith('/session/') && location.endsWith('/report')) return 'Relatório';
+  return 'Tribuna Virtual';
+}
 
 export function AppTopbar() {
   const { user } = useAuth();
   const [location] = useLocation();
 
-  const pageTitle = PAGE_TITLES[location] ?? 'Tribuna Virtual';
+  const pageTitle = getPageTitle(location);
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Candidato';
 
   return (

@@ -12,16 +12,26 @@ router.get('/', async (req: Request, res: Response) => {
   const { user, supabase } = auth;
 
   try {
-    const { data, error } = await supabase
-      .from('sessions')
-      .select('id, subject, difficulty, questions_count, status, created_at, completed_at, evaluations(final_score)')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(20);
+    const [sessionsResult, evalsResult] = await Promise.all([
+      supabase
+        .from('sessions')
+        .select('id, subject, difficulty, questions_count, status, created_at, completed_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      supabase
+        .from('evaluations')
+        .select('session_id, final_score')
+        .eq('user_id', user.id),
+    ]);
 
-    if (error) throw error;
+    if (sessionsResult.error) throw sessionsResult.error;
 
-    const sessions = (data || []).map((s: any) => ({
+    const evalMap = new Map<string, number>(
+      (evalsResult.data || []).map((e: any) => [e.session_id, e.final_score])
+    );
+
+    const sessions = (sessionsResult.data || []).map((s: any) => ({
       id: s.id,
       subject: s.subject,
       difficulty: s.difficulty,
@@ -29,7 +39,7 @@ router.get('/', async (req: Request, res: Response) => {
       status: s.status,
       created_at: s.created_at,
       completed_at: s.completed_at,
-      final_score: s.evaluations?.[0]?.final_score ?? null,
+      final_score: evalMap.get(s.id) ?? null,
     }));
 
     res.json(sessions);

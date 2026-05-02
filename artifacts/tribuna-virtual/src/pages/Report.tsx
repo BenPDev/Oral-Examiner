@@ -156,25 +156,18 @@ export default function Report() {
 
   if (fetchError || !evaluation) {
     return (
-      <div className="report-page">
-        <div className="grain-overlay" />
-        <div className="report-error">
-          <p>Erro ao carregar avaliação.</p>
-          <button className="btn-primary cursor-pointer" onClick={() => navigate('/dashboard')}>
-            Voltar ao Dashboard
-          </button>
-        </div>
+      <div className="report-error-wrap">
+        <p style={{ color: 'var(--text-dim)', marginBottom: 16 }}>Erro ao carregar avaliação.</p>
+        <button className="btn-primary cursor-pointer" onClick={() => navigate('/dashboard')}>
+          Voltar ao Dashboard
+        </button>
       </div>
     );
   }
 
   return (
     <div className="report-page">
-      <div className="grain-overlay" />
-
-      <div className="report-header">
-        <div className="report-logo">⚖ TRIBUNA VIRTUAL</div>
-        <h1 className="report-title">Relatório de Performance</h1>
+      <div className="report-intro">
         <p className="report-subtitle">Análise jurídica completa da sua simulação</p>
       </div>
 
