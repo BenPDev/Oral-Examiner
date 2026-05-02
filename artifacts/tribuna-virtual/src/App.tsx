@@ -4,13 +4,14 @@ import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './hooks/useAuth';
+import { AppShell } from './components/layout/AppShell';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import SessionNew from './pages/SessionNew';
 import Session from './pages/Session';
 import Report from './pages/Report';
 
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+function ProtectedRoute({ component: Component, shell }: { component: React.ComponentType; shell?: boolean }) {
   const { session, loading } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -31,8 +32,10 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
     );
   }
 
-  if (!session) {
-    return null;
+  if (!session) return null;
+
+  if (shell) {
+    return <AppShell><Component /></AppShell>;
   }
 
   return <Component />;
@@ -47,11 +50,11 @@ function Router() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.18 }}
       >
         <Switch>
           <Route path="/login" component={Login} />
-          <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
+          <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} shell />} />
           <Route path="/session/new" component={() => <ProtectedRoute component={SessionNew} />} />
           <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report} />} />
           <Route path="/session/:id" component={() => <ProtectedRoute component={Session} />} />

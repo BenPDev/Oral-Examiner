@@ -38,9 +38,7 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
 
   const avg = scored.reduce((sum, s) => sum + s.score, 0) / scored.length;
   const last = scored[scored.length - 1].score;
-  const trend = scored.length >= 2
-    ? last - scored[scored.length - 2].score
-    : 0;
+  const trend = scored.length >= 2 ? last - scored[scored.length - 2].score : 0;
 
   return (
     <div className="score-chart-wrapper">
@@ -65,15 +63,12 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
           <XAxis
             dataKey="date"
             tick={{ fill: '#5B6068', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-            axisLine={false}
-            tickLine={false}
+            axisLine={false} tickLine={false}
           />
           <YAxis
-            domain={[0, 10]}
-            ticks={[0, 5, 7, 10]}
+            domain={[0, 10]} ticks={[0, 5, 7, 10]}
             tick={{ fill: '#5B6068', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-            axisLine={false}
-            tickLine={false}
+            axisLine={false} tickLine={false}
           />
           <Tooltip
             contentStyle={{
@@ -88,16 +83,11 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
             labelFormatter={(_: unknown, payload: any[]) => payload?.[0]?.payload?.subject || ''}
           />
           <ReferenceLine
-            y={7}
-            stroke="rgba(45,155,90,0.3)"
-            strokeDasharray="4 4"
+            y={7} stroke="rgba(45,155,90,0.3)" strokeDasharray="4 4"
             label={{ value: 'Aprovado', position: 'right', fill: '#2D9B5A', fontSize: 9 }}
           />
           <Line
-            type="monotone"
-            dataKey="score"
-            stroke="#E63946"
-            strokeWidth={2}
+            type="monotone" dataKey="score" stroke="#E63946" strokeWidth={2}
             dot={{ fill: '#E63946', r: 4, strokeWidth: 0 }}
             activeDot={{ fill: '#F0F0F0', r: 5, strokeWidth: 0 }}
           />
@@ -118,7 +108,7 @@ function ScoreBadge({ score }: { score: number | null | undefined }) {
 }
 
 export default function Dashboard() {
-  const { user, session, signOut } = useAuth();
+  const { session } = useAuth();
   const [, navigate] = useLocation();
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -134,11 +124,6 @@ export default function Dashboard() {
       .finally(() => setLoading(false));
   }, [session]);
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login');
-  };
-
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -149,104 +134,95 @@ export default function Dashboard() {
     : '—';
 
   return (
-    <div className="dashboard-page">
-      <div className="grain-overlay" />
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="dashboard-content"
+    >
+      <div className="dashboard-welcome">
+        <h2 className="dashboard-title">Bem-vindo, Candidato</h2>
+        <p className="dashboard-subtitle">Prepare-se para a banca. Cada simulação conta.</p>
+      </div>
 
-      <header className="dashboard-header">
-        <div className="dashboard-logo">
-          <span className="logo-mark">⚖</span>
-          <span className="logo-text">TRIBUNA VIRTUAL</span>
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-value">{sessions.length}</div>
+          <div className="stat-label">Simulações</div>
         </div>
-        <div className="dashboard-user">
-          <span className="user-email">{user?.email}</span>
-          <button className="btn-ghost cursor-pointer" onClick={handleSignOut}>Sair</button>
+        <div className="stat-card">
+          <div className="stat-value">{completedSessions.length}</div>
+          <div className="stat-label">Concluídas</div>
         </div>
-      </header>
+        <div className="stat-card">
+          <div
+            className="stat-value"
+            style={{
+              color: avgScore !== '—'
+                ? (parseFloat(avgScore) >= 7 ? '#2D9B5A' : parseFloat(avgScore) >= 5 ? '#F4A261' : '#E63946')
+                : undefined,
+            }}
+          >
+            {avgScore}
+          </div>
+          <div className="stat-label">Média de Notas</div>
+        </div>
+      </div>
 
-      <main className="dashboard-main">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+      {scoredSessions.length >= 1 && (
+        <div className="chart-section">
+          <h3 className="section-title">Evolução de Desempenho</h3>
+          <div className="chart-card">
+            <ScoreChart sessions={sessions} />
+          </div>
+        </div>
+      )}
+
+      <div className="new-session-section">
+        <motion.button
+          className="btn-start-session cursor-pointer"
+          onClick={() => navigate('/session/new')}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
         >
-          <div className="dashboard-welcome">
-            <h1 className="dashboard-title">Bem-vindo, Candidato</h1>
-            <p className="dashboard-subtitle">Prepare-se para a banca. Cada simulação conta.</p>
-          </div>
+          <span className="btn-start-icon">▶</span>
+          Iniciar Nova Simulação
+        </motion.button>
+      </div>
 
-          <div className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-value">{sessions.length}</div>
-              <div className="stat-label">Simulações</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{completedSessions.length}</div>
-              <div className="stat-label">Concluídas</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value" style={{ color: avgScore !== '—' ? (parseFloat(avgScore) >= 7 ? '#2D9B5A' : parseFloat(avgScore) >= 5 ? '#F4A261' : '#E63946') : undefined }}>
-                {avgScore}
-              </div>
-              <div className="stat-label">Média de Notas</div>
-            </div>
-          </div>
-
-          {scoredSessions.length >= 1 && (
-            <div className="chart-section">
-              <h2 className="section-title">Evolução de Desempenho</h2>
-              <div className="chart-card">
-                <ScoreChart sessions={sessions} />
-              </div>
+      {sessions.length > 0 && (
+        <div className="history-section">
+          <h3 className="section-title">Histórico de Simulações</h3>
+          {loading ? (
+            <div className="loading-text">Carregando...</div>
+          ) : (
+            <div className="sessions-list">
+              {sessions.map((s, i) => (
+                <motion.div
+                  key={s.id}
+                  className="session-card"
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                >
+                  <div className="session-card-left">
+                    <div className="session-subject">{s.subject}</div>
+                    <div className="session-meta">
+                      {s.difficulty} · {s.questions_count} questões · {formatDate(s.created_at)}
+                    </div>
+                  </div>
+                  <div className="session-card-right">
+                    <ScoreBadge score={s.final_score} />
+                    <div className={`session-status session-status--${s.status}`}>
+                      {s.status === 'completed' ? 'Concluída' : s.status === 'in_progress' ? 'Em andamento' : 'Cancelada'}
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
             </div>
           )}
-
-          <div className="new-session-section">
-            <motion.button
-              className="btn-start-session cursor-pointer"
-              onClick={() => navigate('/session/new')}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <span className="btn-start-icon">▶</span>
-              Iniciar Nova Simulação
-            </motion.button>
-          </div>
-
-          {sessions.length > 0 && (
-            <div className="history-section">
-              <h2 className="section-title">Histórico de Simulações</h2>
-              {loading ? (
-                <div className="loading-text">Carregando...</div>
-              ) : (
-                <div className="sessions-list">
-                  {sessions.map((s, i) => (
-                    <motion.div
-                      key={s.id}
-                      className="session-card"
-                      initial={{ opacity: 0, x: -16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                    >
-                      <div className="session-card-left">
-                        <div className="session-subject">{s.subject}</div>
-                        <div className="session-meta">
-                          {s.difficulty} · {s.questions_count} questões · {formatDate(s.created_at)}
-                        </div>
-                      </div>
-                      <div className="session-card-right">
-                        <ScoreBadge score={s.final_score} />
-                        <div className={`session-status session-status--${s.status}`}>
-                          {s.status === 'completed' ? 'Concluída' : s.status === 'in_progress' ? 'Em andamento' : 'Cancelada'}
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </motion.div>
-      </main>
-    </div>
+        </div>
+      )}
+    </motion.div>
   );
 }
