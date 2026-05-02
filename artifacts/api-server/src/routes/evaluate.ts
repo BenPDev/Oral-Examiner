@@ -56,18 +56,34 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     const combined = questions.map(q => {
-      const turn = turns.find(t => t.question_id === q.id);
-      return {
+      // Main turn (turn_number < 1000)
+      const mainTurn = turns.find(t => t.question_id === q.id && t.turn_number < 1000);
+      // Arguição turn (turn_number >= 1000, offset 1000+order_index)
+      const arguicaoTurn = turns.find(t => t.question_id === q.id && t.turn_number >= 1000);
+
+      const entry: Record<string, unknown> = {
         question: q.question_text,
         ideal_answer: q.ideal_answer,
-        candidate_answer: turn?.transcription || '[Sem resposta gravada]',
+        candidate_answer: mainTurn?.transcription || '[Sem resposta gravada]',
         turn_number: q.order_index,
       };
+
+      if (arguicaoTurn?.transcription) {
+        entry.arguicao_response = arguicaoTurn.transcription;
+        entry.note = 'Candidato passou por arguição cruzada. Considere a resposta à arguição na avaliação final.';
+      }
+
+      return entry;
     });
+
+    const hasArguicao = combined.some(c => c.arguicao_response);
+    const arguicaoNote = hasArguicao
+      ? '\n\nIMPORTANTE: Esta sessão incluiu Arguição Cruzada. Para cada questão com resposta de arguição, avalie tanto a resposta principal quanto a capacidade do candidato de responder corretamente ao questionamento do examinador.'
+      : '';
 
     const prompt = `Voce e um examinador senior de concurso para Delegado de Policia no Brasil.
 Avalie as respostas do candidato com base nos gabaritos oficiais fornecidos.
-Seja rigoroso e objetivo. Use terminologia juridica brasileira.
+Seja rigoroso e objetivo. Use terminologia juridica brasileira.${arguicaoNote}
 
 Dados da sessao:
 ${JSON.stringify(combined, null, 2)}

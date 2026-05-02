@@ -3,7 +3,7 @@ import { useLocation, useParams } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 
-type SessionState = 'LENDO' | 'GRAVANDO' | 'ENVIANDO';
+type SessionState = 'LENDO' | 'GRAVANDO' | 'ENVIANDO' | 'ARGUINDO';
 
 interface Question {
   id: string;
@@ -13,6 +13,7 @@ interface Question {
 }
 
 const TIME_PER_QUESTION = 180;
+const TIME_PER_ARGUICAO = 90;
 
 async function speakQuestion(text: string, token?: string): Promise<void> {
   try {
@@ -72,11 +73,7 @@ function WaveformVisualizer() {
   return (
     <div className="waveform-container">
       {Array.from({ length: 7 }).map((_, i) => (
-        <div
-          key={i}
-          className="waveform-bar"
-          style={{ animationDelay: `${i * 0.1}s` }}
-        />
+        <div key={i} className="waveform-bar" style={{ animationDelay: `${i * 0.1}s` }} />
       ))}
     </div>
   );
@@ -106,6 +103,11 @@ export default function Session() {
   const [error, setError] = useState<string | null>(null);
   const [isTtsSpeaking, setIsTtsSpeaking] = useState(false);
 
+  // Arguição Cruzada state
+  const [arguicaoMode, setArguicaoMode] = useState(false);
+  const [arguicaoQuestion, setArguicaoQuestion] = useState<string | null>(null);
+  const isArguicaoTurnRef = useRef(false);
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -115,21 +117,18 @@ export default function Session() {
   useEffect(() => {
     if (!sessionId) return;
 
-    // Primary: sessionStorage (set by SessionNew before navigate)
     const stored = sessionStorage.getItem(`tv-questions-${sessionId}`);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setQuestions(parsed);
+          setArguicaoMode(sessionStorage.getItem(`tv-arguicao-${sessionId}`) === 'true');
           return;
         }
-      } catch {
-        // fall through to API
-      }
+      } catch { /* fall through */ }
     }
 
-    // Fallback: fetch from API
     if (!session) return;
     fetch(`/api/sessions/${sessionId}/questions`, {
       headers: { Authorization: `Bearer ${session.access_token}` },
@@ -138,10 +137,7 @@ export default function Session() {
       .then(data => {
         if (data.questions && data.questions.length > 0) {
           setQuestions(data.questions);
-          sessionStorage.setItem(
-            `tv-questions-${sessionId}`,
-            JSON.stringify(data.questions)
-          );
+          sessionStorage.setItem(`tv-questions-${sessionId}`, JSON.stringify(data.questions));
         } else {
           setLoadError('Sessão não encontrada ou sem questões.');
         }
@@ -152,7 +148,7 @@ export default function Session() {
 
   const currentQuestion = questions[currentIndex];
 
-  // TTS narration when entering LENDO state
+  // TTS for main questions (LENDO state)
   useEffect(() => {
     if (sessionState !== 'LENDO' || !currentQuestion) return;
     let cancelled = false;
@@ -164,16 +160,32 @@ export default function Session() {
           startRecording();
         }
       })
-      .catch(() => {
-        if (!cancelled) setIsTtsSpeaking(false);
-      });
+      .catch(() => { if (!cancelled) setIsTtsSpeaking(false); });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionState, currentIndex, questions.length]);
 
-  // Recording timer
+  // TTS for arguição questions (ARGUINDO state)
+  useEffect(() => {
+    if (sessionState !== 'ARGUINDO' || !arguicaoQuestion) return;
+    let cancelled = false;
+    setIsTtsSpeaking(true);
+    speakQuestion(arguicaoQuestion, session?.access_token)
+      .then(() => {
+        if (!cancelled) {
+          setIsTtsSpeaking(false);
+          startArguicaoRecording();
+        }
+      })
+      .catch(() => { if (!cancelled) setIsTtsSpeaking(false); });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionState, arguicaoQuestion]);
+
+  // Timer for GRAVANDO state
   useEffect(() => {
     if (sessionState !== 'GRAVANDO') return;
+    const limit = isArguicaoTurnRef.current ? TIME_PER_ARGUICAO : TIME_PER_QUESTION;
     if (timeLeft <= 0) { stopRecording(); return; }
     const interval = setInterval(() => setTimeLeft(t => t - 1), 1000);
     return () => clearInterval(interval);
@@ -182,15 +194,18 @@ export default function Session() {
 
   const submitTurn = useCallback(async (audioBlob: Blob) => {
     if (!session || !currentQuestion) return;
+    const isArguicao = isArguicaoTurnRef.current;
     setSessionState('ENVIANDO');
+
     try {
       const formData = new FormData();
       formData.append('file', audioBlob, 'response.webm');
       formData.append('session_id', sessionId!);
       formData.append('question_id', currentQuestion.id);
       formData.append('turn_number', String(currentIndex + 1));
+      formData.append('arguicao_mode', String(arguicaoMode));
+      formData.append('is_arguicao', String(isArguicao));
 
-      // CRITICAL: Do NOT set Content-Type — browser adds boundary automatically
       const res = await fetch('/api/process-turn', {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -204,44 +219,54 @@ export default function Session() {
 
       const data = await res.json();
 
+      // If we just answered a main turn and got an arguição question back
+      if (!isArguicao && data.arguicao_question) {
+        isArguicaoTurnRef.current = false; // will be set to true in startArguicaoRecording
+        setArguicaoQuestion(data.arguicao_question);
+        setSessionState('ARGUINDO');
+        return;
+      }
+
+      // Main flow continues: next question or end
+      isArguicaoTurnRef.current = false;
+      setArguicaoQuestion(null);
+
       if (data.next_action === 'next_question') {
         setCurrentIndex(prev => prev + 1);
         setTimeLeft(TIME_PER_QUESTION);
         setSessionState('LENDO');
       } else {
-        // Clean up sessionStorage before leaving
         sessionStorage.removeItem(`tv-questions-${sessionId}`);
+        sessionStorage.removeItem(`tv-arguicao-${sessionId}`);
         navigate(`/session/${sessionId}/report`);
       }
     } catch (err: any) {
       setError(err.message || 'Erro ao enviar resposta');
+      isArguicaoTurnRef.current = false;
       setSessionState('LENDO');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, sessionId, currentIndex, currentQuestion]);
+  }, [session, sessionId, currentIndex, currentQuestion, arguicaoMode]);
 
-  // Keep ref synchronized — critical for stale closure fix in MediaRecorder.onstop
   useEffect(() => {
     submitTurnRef.current = submitTurn;
   }, [submitTurn]);
 
-  const startRecording = useCallback(async () => {
+  const doRecord = useCallback(async (timerSeconds: number, isArguicao: boolean) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       audioChunksRef.current = [];
+      isArguicaoTurnRef.current = isArguicao;
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : 'audio/mp4';
 
       const recorder = new MediaRecorder(stream, { mimeType });
-
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
-
-      // Use ref — NOT submitTurn directly (stale closure)
       recorder.onstop = () => {
         const blob = new Blob(audioChunksRef.current, { type: mimeType });
         streamRef.current?.getTracks().forEach(t => t.stop());
@@ -250,18 +275,22 @@ export default function Session() {
 
       mediaRecorderRef.current = recorder;
       recorder.start(100);
+      setTimeLeft(timerSeconds);
       setSessionState('GRAVANDO');
     } catch {
       setError('Não foi possível acessar o microfone. Verifique as permissões.');
     }
   }, []);
 
+  const startRecording = useCallback(() => doRecord(TIME_PER_QUESTION, false), [doRecord]);
+  const startArguicaoRecording = useCallback(() => doRecord(TIME_PER_ARGUICAO, true), [doRecord]);
+
   const stopRecording = useCallback(() => {
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   }, []);
 
-  // Loading state
+  // Loading / error state
   if (questions.length === 0) {
     return (
       <div className="session-page">
@@ -271,11 +300,7 @@ export default function Session() {
           {loadError ? (
             <>
               <p style={{ color: '#E63946', marginTop: '1rem' }}>{loadError}</p>
-              <button
-                className="btn-back cursor-pointer"
-                style={{ marginTop: '1rem' }}
-                onClick={() => navigate('/dashboard')}
-              >
+              <button className="btn-back cursor-pointer" style={{ marginTop: '1rem' }} onClick={() => navigate('/dashboard')}>
                 ← Voltar ao Dashboard
               </button>
             </>
@@ -297,11 +322,14 @@ export default function Session() {
           <span className="progress-current">{currentIndex + 1}</span>
           <span className="progress-sep">/</span>
           <span className="progress-total">{questions.length}</span>
+          {arguicaoMode && (
+            <span className="arguicao-badge">ARGUIÇÃO</span>
+          )}
         </div>
         <div className="progress-bar-track">
           <motion.div
             className="progress-bar-fill"
-            animate={{ width: `${((currentIndex) / questions.length) * 100}%` }}
+            animate={{ width: `${(currentIndex / questions.length) * 100}%` }}
             transition={{ duration: 0.5 }}
           />
         </div>
@@ -320,31 +348,48 @@ export default function Session() {
         )}
 
         <AnimatePresence mode="wait">
-          <motion.div
-            key={`question-${currentIndex}`}
-            className="question-container"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -24 }}
-            transition={{ duration: 0.3 }}
-          >
-            {currentQuestion && (
-              <>
-                <div className="question-meta">
-                  <span className="question-topic">{currentQuestion.topic}</span>
-                  <span className="question-index">Questão {currentQuestion.order_index}</span>
-                </div>
-                <TextReveal text={currentQuestion.question_text} />
-              </>
-            )}
-          </motion.div>
+          {sessionState === 'ARGUINDO' ? (
+            <motion.div
+              key="arguindo-question"
+              className="question-container arguindo-container"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -24 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="question-meta">
+                <span className="question-topic arguicao-topic">⚡ ARGUIÇÃO CRUZADA</span>
+                <span className="question-index">Questão {currentIndex + 1}</span>
+              </div>
+              {arguicaoQuestion && <TextReveal text={arguicaoQuestion} />}
+            </motion.div>
+          ) : (
+            <motion.div
+              key={`question-${currentIndex}`}
+              className="question-container"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -24 }}
+              transition={{ duration: 0.3 }}
+            >
+              {currentQuestion && (
+                <>
+                  <div className="question-meta">
+                    <span className="question-topic">{currentQuestion.topic}</span>
+                    <span className="question-index">Questão {currentQuestion.order_index}</span>
+                  </div>
+                  <TextReveal text={currentQuestion.question_text} />
+                </>
+              )}
+            </motion.div>
+          )}
         </AnimatePresence>
 
         <div className="session-controls">
           <AnimatePresence mode="wait">
-            {sessionState === 'LENDO' && (
+            {(sessionState === 'LENDO' || sessionState === 'ARGUINDO') && (
               <motion.div
-                key="lendo"
+                key={sessionState}
                 className="state-lendo"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -353,15 +398,19 @@ export default function Session() {
                 {isTtsSpeaking ? (
                   <div className="tts-indicator">
                     <WaveformVisualizer />
-                    <span className="tts-label">Desembargador lendo a questão...</span>
+                    <span className="tts-label">
+                      {sessionState === 'ARGUINDO'
+                        ? 'Examinador questionando...'
+                        : 'Desembargador lendo a questão...'}
+                    </span>
                   </div>
                 ) : (
                   <button
                     className="btn-start-recording cursor-pointer"
-                    onClick={startRecording}
+                    onClick={sessionState === 'ARGUINDO' ? startArguicaoRecording : startRecording}
                   >
                     <span className="recording-dot" />
-                    Iniciar Resposta
+                    {sessionState === 'ARGUINDO' ? 'Responder Arguição' : 'Iniciar Resposta'}
                   </button>
                 )}
               </motion.div>
@@ -384,10 +433,10 @@ export default function Session() {
                   <div className="pulse-dot" />
                 </div>
                 <TimerDisplay timeLeft={timeLeft} />
-                <button
-                  className="btn-stop-recording cursor-pointer"
-                  onClick={stopRecording}
-                >
+                {isArguicaoTurnRef.current && (
+                  <p className="arguicao-recording-label">Respondendo arguição — {TIME_PER_ARGUICAO}s</p>
+                )}
+                <button className="btn-stop-recording cursor-pointer" onClick={stopRecording}>
                   Concluir Resposta
                 </button>
               </motion.div>
@@ -402,7 +451,9 @@ export default function Session() {
                 exit={{ opacity: 0 }}
               >
                 <div className="loading-spinner" />
-                <p className="enviando-text">Processando sua resposta...</p>
+                <p className="enviando-text">
+                  {isArguicaoTurnRef.current ? 'Analisando arguição...' : 'Processando sua resposta...'}
+                </p>
               </motion.div>
             )}
           </AnimatePresence>

@@ -1244,13 +1244,287 @@ button { font-family: inherit; }
   padding: 14px;
 }
 
+/* ── LOADING TIP (Cinematic Loading) ── */
+.loading-tip {
+  margin-top: 24px;
+  padding: 14px 16px;
+  background: var(--surface-mid);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--primary-red);
+  border-radius: 2px;
+  text-align: left;
+}
+
+.loading-tip-label {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--primary-red);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.loading-tip-text {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+/* ── BANCA EXAMINADORA ── */
+.banca-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.banca-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  text-align: left;
+  transition: all var(--duration) var(--ease-out);
+}
+
+.banca-card.active {
+  border-color: var(--primary-red);
+  background: rgba(230,57,70,0.06);
+}
+
+.banca-card:hover:not(.active) {
+  border-color: var(--border-mid);
+  background: var(--surface-mid);
+}
+
+.banca-label {
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-high);
+  letter-spacing: 0.05em;
+}
+
+.banca-card.active .banca-label { color: var(--primary-red); }
+
+.banca-desc {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+/* ── ARGUIÇÃO CRUZADA TOGGLE ── */
+.arguicao-section { gap: 12px; }
+
+.arguicao-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 22px;
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  width: 100%;
+  text-align: left;
+  transition: all var(--duration) var(--ease-out);
+}
+
+.arguicao-toggle.active {
+  border-color: var(--primary-red);
+  background: rgba(230,57,70,0.05);
+}
+
+.arguicao-toggle:hover:not(.active) {
+  border-color: var(--border-mid);
+  background: var(--surface-mid);
+}
+
+.arguicao-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.arguicao-icon { font-size: 1.3rem; }
+
+.arguicao-texts { display: flex; flex-direction: column; gap: 3px; }
+
+.arguicao-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-high);
+}
+
+.arguicao-toggle.active .arguicao-title { color: var(--primary-red); }
+
+.arguicao-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  max-width: 480px;
+  line-height: 1.4;
+}
+
+.arguicao-warning {
+  font-size: 0.78rem;
+  color: var(--warning);
+  padding: 10px 14px;
+  background: rgba(244,162,97,0.06);
+  border: 1px solid rgba(244,162,97,0.2);
+  border-radius: 2px;
+}
+
+/* Toggle switch */
+.toggle-switch {
+  width: 40px;
+  height: 22px;
+  background: var(--surface-high);
+  border: 1px solid var(--border-mid);
+  border-radius: 11px;
+  position: relative;
+  flex-shrink: 0;
+  transition: all var(--duration) var(--ease-out);
+}
+
+.toggle-switch.on {
+  background: var(--primary-red);
+  border-color: var(--primary-red);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  transition: all var(--duration) var(--ease-out);
+}
+
+.toggle-switch.on .toggle-knob {
+  left: 20px;
+  background: #fff;
+}
+
+/* ── ARGUIÇÃO STATE (Session) ── */
+.arguindo-container {
+  border-left: 2px solid var(--warning);
+  padding-left: 18px;
+}
+
+.arguicao-topic {
+  color: var(--warning) !important;
+}
+
+.arguicao-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--warning);
+  background: rgba(244,162,97,0.1);
+  border: 1px solid rgba(244,162,97,0.25);
+  border-radius: 2px;
+  padding: 2px 7px;
+  margin-left: 12px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+.arguicao-recording-label {
+  font-size: 0.75rem;
+  color: var(--warning);
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+
+/* ── DASHBOARD — SCORE CHART ── */
+.chart-section {
+  margin-bottom: 40px;
+}
+
+.chart-card {
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 24px;
+}
+
+.score-chart-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.chart-meta {
+  display: flex;
+  gap: 32px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chart-stat-value {
+  font-family: var(--font-title);
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-high);
+}
+
+.chart-stat-value.trend-up { color: var(--success); }
+.chart-stat-value.trend-down { color: var(--diff-red); }
+
+.chart-stat-label {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+}
+
+.chart-empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-family: var(--font-mono);
+}
+
+/* ── SESSION CARD — right area ── */
+.session-card-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.session-score {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1px solid;
+  border-radius: 2px;
+}
+
 @media (max-width: 640px) {
   .subjects-grid { grid-template-columns: 1fr 1fr; }
   .difficulties-grid { grid-template-columns: 1fr; }
+  .banca-grid { grid-template-columns: repeat(3, 1fr); }
   .stats-grid { grid-template-columns: repeat(3, 1fr); }
   .dashboard-header { padding: 16px 20px; }
   .session-new-content { padding: 0 20px 60px; }
   .report-overview { flex-direction: column; }
   .turn-diff { grid-template-columns: 1fr; }
   .login-container { padding: 32px 24px; }
+  .chart-meta { gap: 16px; }
 }

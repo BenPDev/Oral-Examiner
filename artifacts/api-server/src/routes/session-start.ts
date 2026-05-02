@@ -24,6 +24,14 @@ const difficultyPromptMap: Record<DbDifficulty, string> = {
   'Banca Real': 'banca real — questões abertas exigentes com fundamentação detalhada',
 };
 
+const bancaPromptMap: Record<string, string> = {
+  'CESPE': 'seguindo o estilo CESPE/CEBRASPE: questões abertas que exigem fundamentação sólida, citação de jurisprudência do STF/STJ e artigos específicos. Evite questões puramente conceituais.',
+  'FCC': 'seguindo o estilo FCC: questões mais objetivas, com foco na literalidade dos textos legais (CP, CPP, CF). Pergunte sobre institutos específicos, prazos e procedimentos.',
+  'VUNESP': 'seguindo o estilo VUNESP: mix equilibrado entre teoria e prática, com casos concretos hipotéticos que exigem aplicação da lei ao fato.',
+  'FUNDEP': 'seguindo o estilo FUNDEP: questões detalhistas que cobram doutrina majoritária e divergências doutrinárias, além de legislação específica estadual.',
+  'Banca Própria': 'seguindo o estilo de banca própria da corporação: questões variadas com foco na realidade operacional da Delegacia de Polícia, procedimentos internos e legislação estadual.',
+};
+
 function normalizeDifficulty(raw: unknown): DbDifficulty | null {
   if (typeof raw !== 'string') return null;
   const upper = raw.trim();
@@ -53,30 +61,33 @@ router.post('/', async (req: Request, res: Response) => {
     return;
   }
   const { user, supabase } = auth;
-  const { subject, questionsCount = 4 } = req.body;
+  const { subject, questionsCount = 4, banca = 'Banca Própria', arguicaoMode = false } = req.body;
   const difficulty = normalizeDifficulty(req.body.difficulty);
 
-  req.log.info({ raw_difficulty: req.body.difficulty, normalized: difficulty }, '[session-start] difficulty received');
+  req.log.info({ raw_difficulty: req.body.difficulty, normalized: difficulty, banca, arguicaoMode }, '[session-start] difficulty received');
 
   if (!subject || !difficulty) {
     res.status(400).json({ error: `Missing or invalid subject or difficulty. Received: "${req.body.difficulty}"` });
     return;
   }
 
+  const bancaInstruction = bancaPromptMap[banca] || bancaPromptMap['Banca Própria'];
+
   try {
     const { object } = await generateObject({
       model: google('gemini-2.5-flash-lite'),
       schema: questionBankSchema,
-      prompt: `Voce e um examinador de concurso para Delegado de Policia.
+      prompt: `Voce e um examinador de concurso para Delegado de Policia no Brasil.
 Gere ${questionsCount} questoes de prova oral sobre: "${subject}".
 Nivel de dificuldade: ${difficultyPromptMap[difficulty]}.
+Estilo da banca: ${bancaInstruction}
 Cada questao deve ter uma resposta-modelo (ideal_answer) completa baseada na legislacao brasileira.
 As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.
 
 IMPORTANTE: o campo difficulty de cada questao no JSON deve ser exatamente um destes valores: "Padrão", "Difícil", "Banca Real".`,
     });
 
-    req.log.info({ difficulty }, '[session-start] inserting session with difficulty');
+    req.log.info({ difficulty, banca, arguicaoMode }, '[session-start] inserting session with difficulty');
 
     const { data: session, error: sessionError } = await supabase
       .from('sessions')
@@ -102,6 +113,7 @@ IMPORTANTE: o campo difficulty de cada questao no JSON deve ser exatamente um de
 
     res.json({
       session_id: session.id,
+      arguicao_mode: arguicaoMode,
       questions: questionsToInsert.map(q => ({
         id: q.id,
         question_text: q.question_text,

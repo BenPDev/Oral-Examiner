@@ -14,13 +14,25 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const { data, error } = await supabase
       .from('sessions')
-      .select('id, subject, difficulty, questions_count, status, created_at, completed_at')
+      .select('id, subject, difficulty, questions_count, status, created_at, completed_at, evaluations(final_score)')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(20);
 
     if (error) throw error;
-    res.json(data || []);
+
+    const sessions = (data || []).map((s: any) => ({
+      id: s.id,
+      subject: s.subject,
+      difficulty: s.difficulty,
+      questions_count: s.questions_count,
+      status: s.status,
+      created_at: s.created_at,
+      completed_at: s.completed_at,
+      final_score: s.evaluations?.[0]?.final_score ?? null,
+    }));
+
+    res.json(sessions);
   } catch (error: any) {
     req.log.error({ err: error }, '[sessions] error');
     res.status(500).json({ error: error.message });
