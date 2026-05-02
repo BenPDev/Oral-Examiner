@@ -3,17 +3,13 @@ import { useLocation } from 'wouter';
 
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Painel',
-  '/session/new': 'Nova Simulação',
+  '/historico': 'Histórico',
+  '/perfil':    'Perfil',
 };
 
 export function AppTopbar() {
-  const { user, signOut } = useAuth();
-  const [location, navigate] = useLocation();
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login');
-  };
+  const { user } = useAuth();
+  const [location] = useLocation();
 
   const pageTitle = PAGE_TITLES[location] ?? 'Tribuna Virtual';
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Candidato';
@@ -30,9 +26,6 @@ export function AppTopbar() {
           <p className="app-topbar-name">{displayName}</p>
           <p className="app-topbar-email">{user?.email}</p>
         </div>
-        <button className="btn-ghost cursor-pointer app-topbar-signout" onClick={handleSignOut}>
-          Sair
-        </button>
       </div>
     </header>
   );

@@ -1589,15 +1589,24 @@ button { font-family: inherit; }
   flex-direction: column;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .app-content { padding-left: var(--sidebar-w); }
   .app-content--collapsed { padding-left: var(--sidebar-w-collapsed); }
 }
 
 .app-main {
   flex: 1;
-  padding: 40px 40px 60px;
+  padding: 20px 16px 48px;
   max-width: 980px;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .app-main { padding: 32px 28px 60px; }
+}
+
+@media (min-width: 900px) {
+  .app-main { padding: 40px 40px 60px; }
 }
 
 /* ── SIDEBAR ── */
@@ -1798,15 +1807,10 @@ button { font-family: inherit; }
 }
 
 /* Desktop: show sidebar, hide mobile btn */
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .app-sidebar { display: block; }
   .sidebar-toggle-btn { display: flex; }
   .sidebar-mobile-btn { display: none; }
-
-  .app-sidebar--collapsed ~ * .sidebar-toggle-btn,
-  .app-sidebar--collapsed .sidebar-toggle-btn {
-    left: calc(var(--sidebar-w-collapsed) - 14px);
-  }
 }
 
 /* ── TOPBAR ── */
@@ -2157,3 +2161,373 @@ button { font-family: inherit; }
   color: var(--text-dim);
   font-family: var(--font-mono);
 }
+
+/* ══════════════════════════════════════════════
+   SIDEBAR CTA BUTTON
+══════════════════════════════════════════════ */
+
+.sidebar-cta {
+  padding: 12px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-cta-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--primary-red);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  border-radius: 3px;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.sidebar-cta-btn:hover { background: #c62a37; }
+
+.sidebar-cta-btn--collapsed {
+  justify-content: center;
+  padding: 10px;
+}
+
+/* ══════════════════════════════════════════════
+   DASHBOARD — NEW STYLES
+══════════════════════════════════════════════ */
+
+.new-session-section {
+  margin-bottom: 32px;
+}
+
+.btn-start-session {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 24px;
+  background: var(--primary-red);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  border-radius: 3px;
+  border: none;
+  transition: background 0.15s;
+}
+
+.btn-start-session:hover { background: #c62a37; }
+.btn-start-icon { font-size: 0.75rem; opacity: 0.9; }
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  margin: 0 0 12px;
+}
+
+.section-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--primary-red);
+  font-family: var(--font-mono);
+  background: none;
+  border: none;
+  text-decoration: none;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+.section-link:hover { opacity: 1; }
+
+.history-section { margin-top: 8px; }
+
+/* ══════════════════════════════════════════════
+   SESSION CARDS (shared — Dashboard + Histórico)
+══════════════════════════════════════════════ */
+
+.sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.session-card--clickable {
+  cursor: pointer;
+}
+
+.session-card--clickable:hover {
+  border-color: rgba(230, 57, 70, 0.4);
+  background: rgba(230, 57, 70, 0.04);
+}
+
+.session-card-left { flex: 1; min-width: 0; }
+
+.session-subject {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-high);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.session-meta {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+.session-card-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.session-score {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+
+.session-status {
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  padding: 3px 8px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.session-status--completed  { background: rgba(45, 155, 90, 0.12);  color: #2D9B5A; }
+.session-status--in_progress{ background: rgba(244,162, 97, 0.12);  color: #F4A261; }
+.session-status--cancelled  { background: rgba(91, 96,104, 0.18);   color: #5B6068; }
+
+.session-card-action {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-dim);
+  opacity: 0.6;
+}
+
+.session-card--clickable:hover .session-card-action { opacity: 1; color: var(--primary-red); }
+
+/* ══════════════════════════════════════════════
+   HISTÓRICO PAGE
+══════════════════════════════════════════════ */
+
+.historico-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 24px;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.loading-text {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 40px 0;
+}
+
+/* ══════════════════════════════════════════════
+   PERFIL PAGE
+══════════════════════════════════════════════ */
+
+.perfil-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px;
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-bottom: 28px;
+}
+
+.perfil-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(240, 240, 240, 0.06);
+  border: 1px solid var(--border-mid);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.perfil-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-high);
+  margin: 0 0 4px;
+}
+
+.perfil-role {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  margin: 0;
+}
+
+.perfil-section {
+  margin-bottom: 28px;
+}
+
+.perfil-section-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.perfil-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perfil-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.perfil-field-icon {
+  color: var(--text-dim);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.perfil-field-label {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 3px;
+}
+
+.perfil-field-value {
+  font-size: 0.84rem;
+  color: var(--text-high);
+  margin: 0;
+  font-weight: 500;
+}
+
+.btn-danger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(230, 57, 70, 0.08);
+  border: 1px solid rgba(230, 57, 70, 0.3);
+  color: #E63946;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-danger:hover {
+  background: rgba(230, 57, 70, 0.15);
+  border-color: rgba(230, 57, 70, 0.5);
+}
+
+.btn-danger:disabled { opacity: 0.5; }
+
+/* ══════════════════════════════════════════════
+   PERFORMANCE CHART
+══════════════════════════════════════════════ */
+
+.chart-section { margin-bottom: 28px; }
+
+.chart-card {
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 16px;
+}
+
+.score-chart-wrapper { width: 100%; }
+
+.chart-meta {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 12px;
+}
+
+.chart-stat { display: flex; flex-direction: column; gap: 2px; }
+
+.chart-stat-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-high);
+  font-family: var(--font-mono);
+}
+
+.chart-stat-label {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.trend-up { color: #2D9B5A !important; }
+.trend-down { color: #E63946 !important; }

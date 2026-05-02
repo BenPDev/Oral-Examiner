@@ -7,6 +7,8 @@ import { useAuth } from './hooks/useAuth';
 import { AppShell } from './components/layout/AppShell';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Historico from './pages/Historico';
+import Perfil from './pages/Perfil';
 import SessionNew from './pages/SessionNew';
 import Session from './pages/Session';
 import Report from './pages/Report';
@@ -16,9 +18,7 @@ function ProtectedRoute({ component: Component, shell }: { component: React.Comp
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!loading && !session) {
-      setLocation('/login');
-    }
+    if (!loading && !session) setLocation('/login');
   }, [loading, session, setLocation]);
 
   if (loading) {
@@ -54,10 +54,12 @@ function Router() {
       >
         <Switch>
           <Route path="/login" component={Login} />
-          <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} shell />} />
-          <Route path="/session/new" component={() => <ProtectedRoute component={SessionNew} />} />
-          <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report} />} />
-          <Route path="/session/:id" component={() => <ProtectedRoute component={Session} />} />
+          <Route path="/dashboard"          component={() => <ProtectedRoute component={Dashboard}  shell />} />
+          <Route path="/historico"          component={() => <ProtectedRoute component={Historico}  shell />} />
+          <Route path="/perfil"             component={() => <ProtectedRoute component={Perfil}     shell />} />
+          <Route path="/session/new"        component={() => <ProtectedRoute component={SessionNew} />} />
+          <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report}     />} />
+          <Route path="/session/:id"        component={() => <ProtectedRoute component={Session}    />} />
           <Route component={Login} />
         </Switch>
       </motion.div>
