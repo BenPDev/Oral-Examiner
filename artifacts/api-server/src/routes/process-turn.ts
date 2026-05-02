@@ -35,13 +35,16 @@ router.post('/', async (req: Request, res: Response) => {
     const suffix = isArguicao ? '_arguicao' : '';
     const storagePath = `${user.id}/${sessionId}/turn_${questionId}${suffix}.webm`;
 
-    await supabase.storage.from('simulations').upload(storagePath, audioBuffer, {
-      contentType: 'audio/webm',
-      upsert: true,
-    });
-
+    // Derive the public URL synchronously (no upload needed to compute it)
     const { data: { publicUrl } } = supabase.storage.from('simulations').getPublicUrl(storagePath);
 
+    // Fire storage upload in background — don't block transcription on it
+    supabase.storage.from('simulations').upload(storagePath, audioBuffer, {
+      contentType: 'audio/webm',
+      upsert: true,
+    }).catch(err => req.log.warn({ err }, '[process-turn] background storage upload failed'));
+
+    // Start Whisper immediately without waiting for upload
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
     const audioFile = new File([new Uint8Array(audioBuffer)], 'response.webm', { type: 'audio/webm' });
 

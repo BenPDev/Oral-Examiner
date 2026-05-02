@@ -934,6 +934,42 @@ button { font-family: inherit; }
   gap: 16px;
 }
 
+.enviando-steps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.enviando-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.enviando-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  transition: color var(--duration) var(--ease-out);
+}
+
+.enviando-step.pending { color: var(--text-dim); }
+.enviando-step.active  { color: var(--text-high); }
+.enviando-step.done    { color: var(--success); }
+
+.enviando-step-dot {
+  width: 14px;
+  text-align: center;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.enviando-step-label { letter-spacing: 0.02em; }
+
 .enviando-text {
   font-size: 0.85rem;
   color: var(--text-muted);

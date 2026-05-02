@@ -63,6 +63,57 @@ function speakQuestion(text: string, token?: string): { promise: Promise<void>; 
   return { promise, cancel };
 }
 
+const ENVIANDO_STEPS_MAIN = [
+  'Comprimindo áudio...',
+  'Transcrevendo resposta...',
+  'Registrando turno...',
+];
+
+const ENVIANDO_STEPS_ARGUICAO = [
+  'Analisando inconsistências...',
+  'Transcrevendo arguição...',
+  'Registrando resposta...',
+];
+
+function EnviandoSteps({ isArguicao }: { isArguicao: boolean }) {
+  const steps = isArguicao ? ENVIANDO_STEPS_ARGUICAO : ENVIANDO_STEPS_MAIN;
+  const [stepIndex, setStepIndex] = useState(0);
+
+  useEffect(() => {
+    const timers = steps.map((_, i) =>
+      setTimeout(() => setStepIndex(i), i * 2200)
+    );
+    return () => timers.forEach(clearTimeout);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="enviando-steps">
+      <div className="enviando-steps-list">
+        {steps.map((step, i) => (
+          <motion.div
+            key={step}
+            className={`enviando-step ${i < stepIndex ? 'done' : i === stepIndex ? 'active' : 'pending'}`}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: i * 0.12 }}
+          >
+            <span className="enviando-step-dot">
+              {i < stepIndex ? '✓' : i === stepIndex ? (
+                <motion.span
+                  animate={{ opacity: [1, 0.3, 1] }}
+                  transition={{ duration: 1, repeat: Infinity }}
+                >›</motion.span>
+              ) : '·'}
+            </span>
+            <span className="enviando-step-label">{step}</span>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TextReveal({ text }: { text: string }) {
   const [displayed, setDisplayed] = useState('');
   const [done, setDone] = useState(false);
@@ -464,10 +515,7 @@ export default function Session() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
-                <div className="loading-spinner" />
-                <p className="enviando-text">
-                  {isArguicaoTurnRef.current ? 'Analisando arguição...' : 'Processando sua resposta...'}
-                </p>
+                <EnviandoSteps isArguicao={isArguicaoTurnRef.current} />
               </motion.div>
             )}
           </AnimatePresence>

@@ -122,23 +122,26 @@ export default function Report() {
   const [, navigate] = useLocation();
   const { session } = useAuth();
 
-  const navState = window.history.state as any;
-  const [evaluation, setEvaluation] = useState<Evaluation | null>(navState?.evaluation || null);
-  const [loading, setLoading] = useState(navState?.loading || false);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading || evaluation) return;
+    if (!session || !sessionId) return;
     fetch('/api/evaluate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${session?.access_token}`,
+        Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({ session_id: sessionId }),
     })
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(`Erro ${r.status}`);
+        return r.json();
+      })
       .then(data => {
+        if (data.error) throw new Error(data.error);
         setEvaluation(data);
         setLoading(false);
       })
@@ -147,7 +150,7 @@ export default function Report() {
         setLoading(false);
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
+  }, [sessionId, session?.access_token]);
 
   if (loading) return <AnalyticalLoadingScreen />;
 
