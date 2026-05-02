@@ -107,8 +107,8 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
   );
 }
 
-function ScoreBadge({ score }: { score: number | null }) {
-  if (score === null) return null;
+function ScoreBadge({ score }: { score: number | null | undefined }) {
+  if (score == null) return null;
   const color = score >= 7 ? '#2D9B5A' : score >= 5 ? '#F4A261' : '#E63946';
   return (
     <span className="session-score" style={{ color, borderColor: `${color}33` }}>
