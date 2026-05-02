@@ -1,49 +1,40 @@
 import { Router, Request, Response } from 'express';
-import textToSpeech from '@google-cloud/text-to-speech';
 import { authenticateRequest } from '../lib/supabase-server';
 
 const router = Router();
 
-// ── GOOGLE CLOUD TTS ─────────────────────────────────────────────────────────
-// Voice: pt-BR-Wavenet-C (male, deep) — the masculine WaveNet for pt-BR
-// Set GOOGLE_TTS_CREDENTIALS_JSON in Replit Secrets with the full service
-// account JSON content (copy-paste the downloaded .json file content).
-// Free tier: 1M WaveNet characters/month, then $16/1M chars.
+// ── GOOGLE CLOUD TTS (REST) ───────────────────────────────────────────────────
+// Uses the same GOOGLE_GENERATIVE_AI_API_KEY already configured for Gemini.
+// Requires the "Cloud Text-to-Speech API" to be enabled in your GCP project:
+//   console.cloud.google.com → APIs & Services → Enable → "Cloud Text-to-Speech API"
+// Free tier: 1M WaveNet characters/month, then $16/1M.
 // ─────────────────────────────────────────────────────────────────────────────
 
-let _googleClient: textToSpeech.TextToSpeechClient | null = null;
-
-function getGoogleClient(): textToSpeech.TextToSpeechClient | null {
-  if (_googleClient) return _googleClient;
-  const raw = process.env.GOOGLE_TTS_CREDENTIALS_JSON;
-  if (!raw) return null;
-  try {
-    const credentials = JSON.parse(raw);
-    _googleClient = new textToSpeech.TextToSpeechClient({ credentials });
-    return _googleClient;
-  } catch {
-    return null;
-  }
-}
+const GOOGLE_TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 
 /**
- * Synthesize speech with Google Cloud TTS.
- * Input can be:
- *   - Plain text: "Qual é o conceito de flagrante delito?"
- *   - SSML:       "<speak>Candidato... <break time='1s'/> explique o flagrante.</speak>"
- * Returns an MP3 Buffer ready to send as audio/mpeg.
+ * Wrap a cross-examination question in SSML for dramatic judicial effect:
+ * 1-second pause before speaking, slower rate, lower pitch.
  */
-async function synthesizeGoogle(input: string): Promise<Buffer> {
-  const client = getGoogleClient();
-  if (!client) throw new Error('GOOGLE_TTS_CREDENTIALS_JSON not set');
+function buildArguicaoSSML(question: string): string {
+  const escaped = question
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return `<speak><break time="1s"/><prosody rate="slow" pitch="-2st">${escaped}</prosody></speak>`;
+}
+
+async function synthesizeGoogleTTS(input: string): Promise<Buffer> {
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY not configured');
 
   const isSSML = input.trimStart().startsWith('<speak>');
 
-  const [response] = await client.synthesizeSpeech({
+  const body = {
     input: isSSML ? { ssml: input } : { text: input },
     voice: {
       languageCode: 'pt-BR',
-      name: 'pt-BR-Wavenet-C', // Male, deep — o "Desembargador"
+      name: 'pt-BR-Wavenet-C', // Male, deep — the authoritative "Desembargador"
       ssmlGender: 'MALE',
     },
     audioConfig: {
@@ -51,16 +42,26 @@ async function synthesizeGoogle(input: string): Promise<Buffer> {
       speakingRate: 0.88,   // Slightly slower = gravitas judicial
       pitch: -3.0,          // Lower pitch = deeper, authoritative voice
       volumeGainDb: 1.0,
-      effectsProfileId: ['headphone-class-device'],
     },
+  };
+
+  const res = await fetch(`${GOOGLE_TTS_URL}?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   });
 
-  if (!response.audioContent) throw new Error('Google TTS returned no audio');
-  return Buffer.from(response.audioContent as Uint8Array);
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Google TTS ${res.status}: ${errText}`);
+  }
+
+  const data = await res.json() as { audioContent: string };
+  return Buffer.from(data.audioContent, 'base64');
 }
 
 // ── ELEVENLABS FALLBACK ───────────────────────────────────────────────────────
-const ELEVENLABS_FREE_VOICE = '21m00Tcm4TlvDq8ikWAM'; // Rachel (free tier)
+const ELEVENLABS_FREE_VOICE = '21m00Tcm4TlvDq8ikWAM'; // Rachel
 
 async function callElevenLabs(voiceId: string, text: string, apiKey: string): Promise<globalThis.Response> {
   return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream`, {
@@ -72,15 +73,6 @@ async function callElevenLabs(voiceId: string, text: string, apiKey: string): Pr
       voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true },
     }),
   });
-}
-
-// ── SSML BUILDER FOR ARGUIÇÃO ─────────────────────────────────────────────────
-/**
- * Wraps a cross-examination question in SSML for dramatic effect:
- * adds a 1s pause before and emphasizes key words.
- */
-function buildArguicaoSSML(question: string): string {
-  return `<speak><break time="1s"/><prosody rate="slow" pitch="-2st">${question}</prosody></speak>`;
 }
 
 // ── ROUTE ─────────────────────────────────────────────────────────────────────
@@ -97,29 +89,26 @@ router.post('/', async (req: Request, res: Response) => {
     return;
   }
 
-  // For arguição questions, build SSML with dramatic pauses (Google TTS only)
+  // Arguição gets SSML for dramatic judicial effect
   const googleInput = isArguicao ? buildArguicaoSSML(text) : text;
 
-  // ── 1. Try Google Cloud TTS ──
-  if (getGoogleClient()) {
-    try {
-      const audioBuffer = await synthesizeGoogle(googleInput);
-      req.log.info({ bytes: audioBuffer.length, isArguicao }, '[tts] Google TTS success');
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Content-Length', String(audioBuffer.length));
-      res.setHeader('Cache-Control', 'no-store');
-      res.send(audioBuffer);
-      return;
-    } catch (err: any) {
-      req.log.warn({ err: err.message }, '[tts] Google TTS failed, trying ElevenLabs');
-    }
+  // ── 1. Google Cloud TTS (primary) ──
+  try {
+    const audioBuffer = await synthesizeGoogleTTS(googleInput);
+    req.log.info({ bytes: audioBuffer.length, isArguicao }, '[tts] Google TTS ok');
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', String(audioBuffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(audioBuffer);
+    return;
+  } catch (err: any) {
+    req.log.warn({ err: err.message }, '[tts] Google TTS failed, trying ElevenLabs');
   }
 
-  // ── 2. Fallback: ElevenLabs ──
+  // ── 2. ElevenLabs fallback ──
   const elKey = process.env.ELEVENLABS_API_KEY;
-  const elVoice = process.env.ELEVENLABS_VOICE_ID;
-
   if (elKey) {
+    const elVoice = process.env.ELEVENLABS_VOICE_ID;
     try {
       let fetchRes: globalThis.Response | null = null;
 
@@ -132,7 +121,7 @@ router.post('/', async (req: Request, res: Response) => {
       if (!fetchRes) {
         const r = await callElevenLabs(ELEVENLABS_FREE_VOICE, text, elKey);
         if (r.ok) fetchRes = r;
-        else req.log.error('[tts] ElevenLabs free voice also failed');
+        else req.log.warn('[tts] ElevenLabs free voice also failed');
       }
 
       if (fetchRes) {
@@ -153,9 +142,9 @@ router.post('/', async (req: Request, res: Response) => {
     }
   }
 
-  // ── 3. No provider available — frontend will use browser SpeechSynthesis ──
-  req.log.warn('[tts] no TTS provider available');
-  res.status(503).json({ error: 'No TTS provider configured' });
+  // ── 3. No provider worked — frontend falls back to browser SpeechSynthesis ──
+  req.log.warn('[tts] all TTS providers unavailable');
+  res.status(503).json({ error: 'TTS unavailable' });
 });
 
 export default router;
