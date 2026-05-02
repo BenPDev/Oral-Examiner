@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "SeiKSA2DG4O4GFluw0d1-"
+uri = "file://PRD_Tribuna_Virtual.md"
+type = "text"
+title = "PRD — Tribuna Virtual v1.0"

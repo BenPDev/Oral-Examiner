@@ -65,7 +65,7 @@ router.post('/', async (req: Request, res: Response) => {
 
   try {
     const { object } = await generateObject({
-      model: google('gemini-2.5-flash'),
+      model: google('gemini-2.5-flash-lite'),
       schema: questionBankSchema,
       prompt: `Voce e um examinador de concurso para Delegado de Policia.
 Gere ${questionsCount} questoes de prova oral sobre: "${subject}".
