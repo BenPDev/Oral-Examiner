@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 
 const SUBJECTS = [
   { id: 'direito-penal', label: 'Direito Penal', icon: '§', desc: 'CP, crimes em espécie, teoria do crime' },
@@ -50,10 +50,10 @@ export default function SessionNew() {
         throw new Error(data.error || 'Erro ao iniciar sessão');
       }
       const data = await res.json();
-      window.history.pushState(
-        { sessionId: data.session_id, questions: data.questions },
-        '',
-        `/session/${data.session_id}`
+      // Use sessionStorage — wouter.navigate() overwrites history.state
+      sessionStorage.setItem(
+        `tv-questions-${data.session_id}`,
+        JSON.stringify(data.questions)
       );
       navigate(`/session/${data.session_id}`);
     } catch (err: any) {

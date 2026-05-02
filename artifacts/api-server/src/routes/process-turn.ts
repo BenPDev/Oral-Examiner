@@ -37,7 +37,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-    const audioFile = new File([audioBuffer], 'response.webm', { type: 'audio/webm' });
+    const audioFile = new File([new Uint8Array(audioBuffer)], 'response.webm', { type: 'audio/webm' });
 
     const transcription = await groq.audio.transcriptions.create({
       model: 'whisper-large-v3-turbo',

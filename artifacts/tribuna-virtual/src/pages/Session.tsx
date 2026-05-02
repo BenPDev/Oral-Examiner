@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 
 type SessionState = 'LENDO' | 'GRAVANDO' | 'ENVIANDO';
 
@@ -99,7 +99,8 @@ export default function Session() {
   const { session } = useAuth();
 
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [state, setState] = useState<SessionState>('LENDO');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sessionState, setSessionState] = useState<SessionState>('LENDO');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(TIME_PER_QUESTION);
   const [error, setError] = useState<string | null>(null);
@@ -110,19 +111,50 @@ export default function Session() {
   const streamRef = useRef<MediaStream | null>(null);
   const submitTurnRef = useRef<((blob: Blob) => Promise<void>) | null>(null);
 
-  // Read questions from navigation state (passed from SessionNew)
+  // Load questions: sessionStorage first, then API fallback
   useEffect(() => {
-    const stateData = (window.history.state as any);
-    if (stateData?.questions) {
-      setQuestions(stateData.questions);
+    if (!sessionId) return;
+
+    // Primary: sessionStorage (set by SessionNew before navigate)
+    const stored = sessionStorage.getItem(`tv-questions-${sessionId}`);
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setQuestions(parsed);
+          return;
+        }
+      } catch {
+        // fall through to API
+      }
     }
-  }, []);
+
+    // Fallback: fetch from API
+    if (!session) return;
+    fetch(`/api/sessions/${sessionId}/questions`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.questions && data.questions.length > 0) {
+          setQuestions(data.questions);
+          sessionStorage.setItem(
+            `tv-questions-${sessionId}`,
+            JSON.stringify(data.questions)
+          );
+        } else {
+          setLoadError('Sessão não encontrada ou sem questões.');
+        }
+      })
+      .catch(() => setLoadError('Erro ao carregar sessão. Verifique a conexão.'));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, session?.access_token]);
 
   const currentQuestion = questions[currentIndex];
 
   // TTS narration when entering LENDO state
   useEffect(() => {
-    if (state !== 'LENDO' || !currentQuestion) return;
+    if (sessionState !== 'LENDO' || !currentQuestion) return;
     let cancelled = false;
     setIsTtsSpeaking(true);
     speakQuestion(currentQuestion.question_text, session?.access_token)
@@ -137,20 +169,20 @@ export default function Session() {
       });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, currentIndex]);
+  }, [sessionState, currentIndex, questions.length]);
 
   // Recording timer
   useEffect(() => {
-    if (state !== 'GRAVANDO') return;
+    if (sessionState !== 'GRAVANDO') return;
     if (timeLeft <= 0) { stopRecording(); return; }
     const interval = setInterval(() => setTimeLeft(t => t - 1), 1000);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, timeLeft]);
+  }, [sessionState, timeLeft]);
 
   const submitTurn = useCallback(async (audioBlob: Blob) => {
     if (!session || !currentQuestion) return;
-    setState('ENVIANDO');
+    setSessionState('ENVIANDO');
     try {
       const formData = new FormData();
       formData.append('file', audioBlob, 'response.webm');
@@ -175,14 +207,15 @@ export default function Session() {
       if (data.next_action === 'next_question') {
         setCurrentIndex(prev => prev + 1);
         setTimeLeft(TIME_PER_QUESTION);
-        setState('LENDO');
+        setSessionState('LENDO');
       } else {
-        window.history.pushState({ loading: true }, '', `/session/${sessionId}/report`);
+        // Clean up sessionStorage before leaving
+        sessionStorage.removeItem(`tv-questions-${sessionId}`);
         navigate(`/session/${sessionId}/report`);
       }
     } catch (err: any) {
       setError(err.message || 'Erro ao enviar resposta');
-      setState('LENDO');
+      setSessionState('LENDO');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, sessionId, currentIndex, currentQuestion]);
@@ -217,7 +250,7 @@ export default function Session() {
 
       mediaRecorderRef.current = recorder;
       recorder.start(100);
-      setState('GRAVANDO');
+      setSessionState('GRAVANDO');
     } catch {
       setError('Não foi possível acessar o microfone. Verifique as permissões.');
     }
@@ -228,13 +261,27 @@ export default function Session() {
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   }, []);
 
+  // Loading state
   if (questions.length === 0) {
     return (
       <div className="session-page">
         <div className="grain-overlay" />
         <div className="session-loading">
           <div className="loading-spinner" />
-          <p>Carregando sessão...</p>
+          {loadError ? (
+            <>
+              <p style={{ color: '#E63946', marginTop: '1rem' }}>{loadError}</p>
+              <button
+                className="btn-back cursor-pointer"
+                style={{ marginTop: '1rem' }}
+                onClick={() => navigate('/dashboard')}
+              >
+                ← Voltar ao Dashboard
+              </button>
+            </>
+          ) : (
+            <p>Carregando sessão...</p>
+          )}
         </div>
       </div>
     );
@@ -295,7 +342,7 @@ export default function Session() {
 
         <div className="session-controls">
           <AnimatePresence mode="wait">
-            {state === 'LENDO' && (
+            {sessionState === 'LENDO' && (
               <motion.div
                 key="lendo"
                 className="state-lendo"
@@ -320,7 +367,7 @@ export default function Session() {
               </motion.div>
             )}
 
-            {state === 'GRAVANDO' && (
+            {sessionState === 'GRAVANDO' && (
               <motion.div
                 key="gravando"
                 className="state-gravando"
@@ -346,7 +393,7 @@ export default function Session() {
               </motion.div>
             )}
 
-            {state === 'ENVIANDO' && (
+            {sessionState === 'ENVIANDO' && (
               <motion.div
                 key="enviando"
                 className="state-enviando"

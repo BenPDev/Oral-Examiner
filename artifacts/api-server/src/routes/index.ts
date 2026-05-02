@@ -6,6 +6,7 @@ import ttsRouter from "./tts";
 import processTurnRouter from "./process-turn";
 import evaluateRouter from "./evaluate";
 import sessionsRouter from "./sessions";
+import sessionQuestionsRouter from "./session-questions";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -17,5 +18,6 @@ router.use("/tts", ttsRouter);
 router.use("/process-turn", upload.single('file'), processTurnRouter);
 router.use("/evaluate", evaluateRouter);
 router.use("/sessions", sessionsRouter);
+router.use("/sessions", sessionQuestionsRouter);
 
 export default router;
