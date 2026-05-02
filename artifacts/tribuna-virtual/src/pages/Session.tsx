@@ -15,34 +15,52 @@ interface Question {
 const TIME_PER_QUESTION = 180;
 const TIME_PER_ARGUICAO = 90;
 
-async function speakQuestion(text: string, token?: string): Promise<void> {
-  try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ text }),
-    });
-    if (!res.ok) throw new Error('TTS failed');
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    await new Promise<void>((resolve) => {
-      const audio = new Audio(url);
-      audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.play().catch(() => resolve());
-    });
-  } catch {
-    await new Promise<void>((resolve) => {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'pt-BR';
-      utterance.onend = () => resolve();
-      utterance.onerror = () => resolve();
-      window.speechSynthesis.speak(utterance);
-    });
-  }
+function speakQuestion(text: string, token?: string): { promise: Promise<void>; cancel: () => void } {
+  let cancelled = false;
+  let audioEl: HTMLAudioElement | null = null;
+
+  const cancel = () => {
+    cancelled = true;
+    if (audioEl) { audioEl.pause(); audioEl.src = ''; }
+    window.speechSynthesis.cancel();
+  };
+
+  const promise = (async () => {
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) throw new Error('TTS failed');
+      if (cancelled) return;
+      const blob = await res.blob();
+      if (cancelled) return;
+      const url = URL.createObjectURL(blob);
+      await new Promise<void>((resolve) => {
+        if (cancelled) { URL.revokeObjectURL(url); resolve(); return; }
+        audioEl = new Audio(url);
+        audioEl.onended = () => { URL.revokeObjectURL(url); resolve(); };
+        audioEl.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+        audioEl.play().catch(() => resolve());
+      });
+    } catch {
+      if (cancelled) return;
+      await new Promise<void>((resolve) => {
+        if (cancelled) { resolve(); return; }
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'pt-BR';
+        utterance.onend = () => resolve();
+        utterance.onerror = () => resolve();
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+  })();
+
+  return { promise, cancel };
 }
 
 function TextReveal({ text }: { text: string }) {
@@ -151,34 +169,30 @@ export default function Session() {
   // TTS for main questions (LENDO state)
   useEffect(() => {
     if (sessionState !== 'LENDO' || !currentQuestion) return;
-    let cancelled = false;
+    let active = true;
     setIsTtsSpeaking(true);
-    speakQuestion(currentQuestion.question_text, session?.access_token)
+    const { promise, cancel } = speakQuestion(currentQuestion.question_text, session?.access_token);
+    promise
       .then(() => {
-        if (!cancelled) {
-          setIsTtsSpeaking(false);
-          startRecording();
-        }
+        if (active) { setIsTtsSpeaking(false); startRecording(); }
       })
-      .catch(() => { if (!cancelled) setIsTtsSpeaking(false); });
-    return () => { cancelled = true; };
+      .catch(() => { if (active) setIsTtsSpeaking(false); });
+    return () => { active = false; cancel(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionState, currentIndex, questions.length]);
 
   // TTS for arguição questions (ARGUINDO state)
   useEffect(() => {
     if (sessionState !== 'ARGUINDO' || !arguicaoQuestion) return;
-    let cancelled = false;
+    let active = true;
     setIsTtsSpeaking(true);
-    speakQuestion(arguicaoQuestion, session?.access_token)
+    const { promise, cancel } = speakQuestion(arguicaoQuestion, session?.access_token);
+    promise
       .then(() => {
-        if (!cancelled) {
-          setIsTtsSpeaking(false);
-          startArguicaoRecording();
-        }
+        if (active) { setIsTtsSpeaking(false); startArguicaoRecording(); }
       })
-      .catch(() => { if (!cancelled) setIsTtsSpeaking(false); });
-    return () => { cancelled = true; };
+      .catch(() => { if (active) setIsTtsSpeaking(false); });
+    return () => { active = false; cancel(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionState, arguicaoQuestion]);
 
