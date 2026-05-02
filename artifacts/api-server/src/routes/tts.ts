@@ -25,8 +25,8 @@ function buildArguicaoSSML(question: string): string {
 }
 
 async function synthesizeGoogleTTS(input: string): Promise<Buffer> {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (!apiKey) throw new Error('GOOGLE_GENERATIVE_AI_API_KEY not configured');
+  const apiKey = process.env.GOOGLE_TTS_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (!apiKey) throw new Error('GOOGLE_TTS_API_KEY not configured');
 
   const isSSML = input.trimStart().startsWith('<speak>');
 
