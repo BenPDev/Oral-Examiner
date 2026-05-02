@@ -15,7 +15,7 @@ interface Question {
 const TIME_PER_QUESTION = 180;
 const TIME_PER_ARGUICAO = 90;
 
-function speakQuestion(text: string, token?: string): { promise: Promise<void>; cancel: () => void } {
+function speakQuestion(text: string, token?: string, isArguicao = false): { promise: Promise<void>; cancel: () => void } {
   let cancelled = false;
   let audioEl: HTMLAudioElement | null = null;
 
@@ -33,7 +33,7 @@ function speakQuestion(text: string, token?: string): { promise: Promise<void>; 
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, isArguicao }),
       });
       if (!res.ok) throw new Error('TTS failed');
       if (cancelled) return;
@@ -237,7 +237,7 @@ export default function Session() {
     if (sessionState !== 'ARGUINDO' || !arguicaoQuestion) return;
     let active = true;
     setIsTtsSpeaking(true);
-    const { promise, cancel } = speakQuestion(arguicaoQuestion, session?.access_token);
+    const { promise, cancel } = speakQuestion(arguicaoQuestion, session?.access_token, true);
     promise
       .then(() => {
         if (active) { setIsTtsSpeaking(false); startArguicaoRecording(); }
