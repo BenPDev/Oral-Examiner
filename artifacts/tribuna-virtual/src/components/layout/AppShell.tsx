@@ -1,6 +1,7 @@
 import { useState, ReactNode } from 'react';
 import { AppSidebar } from './AppSidebar';
 import { AppTopbar } from './AppTopbar';
+import { AmbientBackground } from './AmbientBackground';
 
 const SIDEBAR_KEY = 'tv_sidebar_collapsed';
 
@@ -23,7 +24,7 @@ export function AppShell({ children }: Props) {
 
   return (
     <div className="app-shell">
-      <div className="grain-overlay" />
+      <AmbientBackground variant="app" />
 
       <AppSidebar collapsed={collapsed} onToggle={toggle} />
 

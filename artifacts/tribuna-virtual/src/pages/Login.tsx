@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { LoginTransition } from '../components/auth/LoginTransition';
+import { AmbientBackground } from '../components/layout/AmbientBackground';
 
 export default function Login() {
   const { signIn, signUp } = useAuth();
@@ -39,9 +40,7 @@ export default function Login() {
   return (
     <div className="login-page-v2">
       <LoginTransition active={showTransition} onComplete={() => navigate('/dashboard')} />
-      <div className="grain-overlay" />
-
-      <div className="login-radial" />
+      <AmbientBackground variant="login" />
 
       <div className="login-split-wrap">
         <motion.div
