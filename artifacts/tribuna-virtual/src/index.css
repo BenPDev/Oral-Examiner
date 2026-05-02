@@ -2170,22 +2170,22 @@ button { font-family: inherit; }
   transform: translateZ(0);
 }
 
-/* Login variant — blobs um pouco mais vivos */
+/* Login variant — vermelho intenso */
 .platform-bg--login .blob-1 {
-  width: 70%;
-  height: 65%;
-  top: -18%;
-  right: -15%;
-  opacity: 0.55;
+  width: 80%;
+  height: 75%;
+  top: -20%;
+  right: -20%;
+  opacity: 0.85;
   animation: platform-drift-1 18s ease-in-out infinite;
 }
 
 .platform-bg--login .blob-2 {
-  width: 75%;
-  height: 65%;
-  bottom: -22%;
-  left: -12%;
-  opacity: 0.6;
+  width: 80%;
+  height: 70%;
+  bottom: -25%;
+  left: -18%;
+  opacity: 0.75;
   animation: platform-drift-2 24s ease-in-out infinite;
 }
 
