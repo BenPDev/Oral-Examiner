@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
+import { OnboardingProvider } from './contexts/OnboardingContext';
+import { OnboardingGuide } from './components/onboarding/OnboardingGuide';
 import { useAuth } from './hooks/useAuth';
 import { AppShell } from './components/layout/AppShell';
 import Login from './pages/Login';
@@ -91,7 +93,10 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Router />
+        <OnboardingProvider>
+          <Router />
+          <OnboardingGuide />
+        </OnboardingProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
