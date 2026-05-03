@@ -21,7 +21,7 @@ function buildArguicaoSSML(question: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  return `<speak><break time="1s"/><prosody rate="slow" pitch="-2st">${escaped}</prosody></speak>`;
+  return `<speak><break time="1200ms"/><prosody rate="x-slow" pitch="-4st" volume="loud">${escaped}</prosody></speak>`;
 }
 
 async function synthesizeGoogleTTS(input: string): Promise<Buffer> {
@@ -34,14 +34,15 @@ async function synthesizeGoogleTTS(input: string): Promise<Buffer> {
     input: isSSML ? { ssml: input } : { text: input },
     voice: {
       languageCode: 'pt-BR',
-      name: 'pt-BR-Wavenet-C', // Male, deep — the authoritative "Desembargador"
+      name: 'pt-BR-Neural2-B', // Male Neural2 — highest quality, most natural for pt-BR
       ssmlGender: 'MALE',
     },
     audioConfig: {
       audioEncoding: 'MP3',
-      speakingRate: 0.88,   // Slightly slower = gravitas judicial
-      pitch: -3.0,          // Lower pitch = deeper, authoritative voice
-      volumeGainDb: 1.0,
+      speakingRate: 0.86,   // Cadência pausada de banca examinadora
+      pitch: -2.0,          // Ligeiramente mais grave — autoridade sem exagero
+      volumeGainDb: 1.5,
+      effectsProfileId: ['headphone-class-device'],
     },
   };
 
