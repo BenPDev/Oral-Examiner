@@ -42,7 +42,7 @@ router.get('/', async (req: Request, res: Response) => {
     const [sessionsResult, evalsResult] = await Promise.all([
       supabase
         .from('sessions')
-        .select('id, subject, difficulty, questions_count, status, created_at, completed_at')
+        .select('id, subject, discipline, difficulty, questions_count, status, created_at, completed_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50),
@@ -61,6 +61,7 @@ router.get('/', async (req: Request, res: Response) => {
     const sessions = (sessionsResult.data || []).map((s: any) => ({
       id: s.id,
       subject: s.subject,
+      discipline: s.discipline ?? null,
       difficulty: s.difficulty,
       questions_count: s.questions_count,
       status: s.status,

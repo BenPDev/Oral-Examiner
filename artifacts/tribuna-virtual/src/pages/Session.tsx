@@ -258,7 +258,10 @@ export default function Session() {
         setTimeLeft(TIME_PER_QUESTION);
         setSessionState('LENDO');
       } else {
-        sessionStorage.removeItem(`tv-questions-${sessionId}`);
+        // Do NOT remove tv-questions here — Report.tsx needs it to map
+        // order_index → bank_question_id for Leitner sync on curated sessions.
+        // Report.tsx cleans up tv-bank-map after sync; tv-questions is sessionStorage
+        // and cleared automatically when the tab closes.
         navigate(`/session/${sessionId}/report`);
       }
     } catch (err: any) {

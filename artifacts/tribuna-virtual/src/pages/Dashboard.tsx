@@ -202,6 +202,19 @@ export default function Dashboard() {
                   <div className="session-card-left">
                     <div className="session-subject">{s.subject}</div>
                     <div className="session-meta">
+                      <span style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        letterSpacing: '0.06em',
+                        color: s.discipline ? '#2D9B5A' : '#6B7FF0',
+                        background: s.discipline ? 'rgba(45,155,90,0.1)' : 'rgba(107,127,240,0.1)',
+                        border: `1px solid ${s.discipline ? 'rgba(45,155,90,0.25)' : 'rgba(107,127,240,0.25)'}`,
+                        borderRadius: 3,
+                        padding: '1px 5px',
+                        marginRight: 6,
+                      }}>
+                        {s.discipline ? 'BANCO' : 'IA'}
+                      </span>
                       {s.difficulty} · {s.questions_count} questões ·{' '}
                       {new Date(s.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </div>

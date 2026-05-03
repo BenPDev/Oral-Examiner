@@ -4,6 +4,7 @@ import { useAuth } from './useAuth';
 export interface SessionRecord {
   id: string;
   subject: string;
+  discipline: string | null;
   difficulty: string;
   questions_count: number;
   status: string;
