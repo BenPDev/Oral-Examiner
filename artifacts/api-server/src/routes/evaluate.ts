@@ -16,69 +16,95 @@ const evaluationSchema = z.object({
     text: z.string(),
   })),
   turns_analysis: z.array(z.object({
-    turn_number: z.number(),
-    question_text: z.string(),
-    score: z.number().min(0).max(10),
-    feedback: z.string(),
-    key_points_hit: z.array(z.string()),
-    key_points_missed: z.array(z.string()),
+    turn_number:             z.number(),
+    question_text:           z.string(),
+    topic:                   z.string(),
+    score:                   z.number().min(0).max(10),
+    argumentation_structure: z.string(),
+    feedback:                z.string(),
+    key_points_hit:          z.array(z.string()),
+    key_points_missed:       z.array(z.string()),
+    doctrine_references:     z.array(z.string()),
+  })),
+  study_agenda: z.array(z.object({
+    priority:    z.enum(['alta', 'media', 'baixa']),
+    topico:      z.string(),
+    descricao:   z.string(),
+    referencias: z.array(z.string()),
   })),
 });
 
-// ── Prompt builders ───────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 interface CombinedQuestion {
-  turn_number: number;
-  question: string;
-  ideal_answer: string;
-  candidate_answer: string;
-  required_keywords?: string[]; // only for curated sessions
+  turn_number:       number;
+  question:          string;
+  ideal_answer:      string;
+  candidate_answer:  string;
+  required_keywords?: string[];
 }
 
-function buildAiPrompt(combined: CombinedQuestion[]): string {
-  return `Voce e um examinador senior de concurso para Delegado de Policia no Brasil.
-Avalie as respostas do candidato com base nos gabaritos fornecidos.
-Seja rigoroso e objetivo. Use terminologia juridica brasileira.
+// ── Shared instructions appended to every prompt ──────────────────────────────
 
-Dados da sessao:
+const SCHEMA_INSTRUCTIONS = `
+Para cada questão (turns_analysis), inclua obrigatoriamente:
+- topic: subtópico jurídico da questão (ex: "Crimes contra a vida", "Prisão preventiva") — máx 50 caracteres
+- argumentation_structure: avaliação concisa (1-2 frases) da estrutura argumentativa do candidato — como ele organizou o raciocínio, independentemente do conteúdo
+- key_points_hit: array com os pontos jurídicos corretos que o candidato mencionou
+- key_points_missed: array com os pontos jurídicos que o candidato deveria ter mencionado mas omitiu
+- doctrine_references: array de referências específicas de estudo (ex: "Art. 121 §2º CP", "Súmula 711 STF", "STJ HC 123.456", "Nelson Hungria - Comentários ao Código Penal")
+
+No campo study_agenda, gere de 2 a 5 itens priorizados de estudo com base nas omissões identificadas:
+- priority: "alta" (omissão crítica ou nota < 5), "media" (nota 5-7 com lacunas), "baixa" (nota ≥ 7 mas com pontos de melhoria)
+- topico: nome do tópico jurídico a estudar
+- descricao: explicação objetiva do que estudar e por quê (2-3 frases)
+- referencias: 2-4 referências específicas (artigos de lei, súmulas, doutrinas)
+
+Retorne o JSON estritamente no schema especificado, sem campos extras, em português.`;
+
+// ── Prompt builders ───────────────────────────────────────────────────────────
+
+function buildAiPrompt(combined: CombinedQuestion[]): string {
+  return `Você é um examinador sênior de concurso para Delegado de Polícia no Brasil.
+Avalie as respostas do candidato com base nos gabaritos fornecidos.
+Seja rigoroso e objetivo. Use terminologia jurídica brasileira.
+
+Dados da sessão:
 ${JSON.stringify(combined, null, 2)}
 
-Avalie cada resposta comparando com o gabarito ideal. Identifique:
-- Pontos fortes (teses corretas, jurisprudencia citada, fundamentacao adequada)
-- Fraquezas (lacunas, imprecisoes tecnicas)
-- Omissoes criticas (teses obrigatorias nao mencionadas)
+Critérios de avaliação:
+- Compare cada resposta com o gabarito ideal
+- Avalie fundamentação jurídica, citação de legislação e jurisprudência
+- Identifique teses corretas, lacunas e omissões críticas
+- Gere nota final 0-10 e feedback geral profissional
 
-Gere uma nota final de 0 a 10 e feedback geral profissional.`;
+${SCHEMA_INSTRUCTIONS}`;
 }
 
 function buildCuratedPrompt(combined: CombinedQuestion[]): string {
   const questionsBlock = combined.map(q => ({
-    turn_number: q.turn_number,
-    question: q.question,
-    gabarito_oficial: q.ideal_answer,
+    turn_number:           q.turn_number,
+    question:              q.question,
+    gabarito_oficial:      q.ideal_answer,
     conceitos_obrigatorios: q.required_keywords ?? [],
     resposta_do_candidato: q.candidate_answer,
   }));
 
-  return `Voce e um examinador senior de concurso para Delegado de Policia no Brasil.
+  return `Você é um examinador sênior de concurso para Delegado de Polícia no Brasil.
 
-Esta sessao utilizou questoes curadas com gabaritos oficiais elaborados por especialistas.
-Use o gabarito como verdade absoluta — nao flexibilize os criterios.
+Esta sessão utilizou questões curadas com gabaritos oficiais elaborados por especialistas.
+Trate o gabarito como verdade absoluta — não flexibilize os critérios de avaliação.
 
-Para cada questao, avalie a resposta do candidato com base em:
-1. O gabarito oficial (referencia principal)
-2. Os conceitos juridicos obrigatorios listados em "conceitos_obrigatorios"
-   — cada conceito obrigatorio nao mencionado deve aparecer em key_points_missed
-   — cada conceito obrigatorio corretamente abordado deve aparecer em key_points_hit
-3. A qualidade da fundamentacao juridica (citacao de artigos, principios, jurisprudencia)
+Critérios de avaliação:
+1. Gabarito oficial como referência principal — compare rigorosamente
+2. Conceitos obrigatórios (conceitos_obrigatorios): cada item não mencionado vai para key_points_missed; cada um corretamente abordado vai para key_points_hit
+3. Qualidade da fundamentação: citação de artigos, princípios, jurisprudência
+4. Penalize omissões de conceitos obrigatórios com rigor máximo
 
-Penalize omissoes de conceitos obrigatorios com maior rigor do que no modo livre.
-Seja preciso: o campo key_points_hit e key_points_missed deve cobrir todos os conceitos_obrigatorios.
-
-Dados da sessao:
+Dados da sessão:
 ${JSON.stringify(questionsBlock, null, 2)}
 
-Gere uma nota final de 0 a 10 e feedback geral profissional em portugues.`;
+${SCHEMA_INSTRUCTIONS}`;
 }
 
 // ── Route ─────────────────────────────────────────────────────────────────────
@@ -98,7 +124,7 @@ router.post('/', async (req: Request, res: Response) => {
   }
 
   try {
-    // ── 1. Load session metadata (mode detection via discipline column) ────────
+    // ── 1. Session metadata (mode detection) ──────────────────────────────────
     const { data: sessionRow, error: sessionErr } = await supabase
       .from('sessions')
       .select('discipline')
@@ -107,30 +133,29 @@ router.post('/', async (req: Request, res: Response) => {
       .single();
 
     if (sessionErr) throw sessionErr;
-
     const isCurated = !!sessionRow?.discipline;
 
-    // ── 2. Load turns ─────────────────────────────────────────────────────────
-    const { data: turns } = await supabase
-      .from('turns')
-      .select('turn_number, transcription, question_id')
-      .eq('session_id', session_id)
-      .order('turn_number', { ascending: true });
-
-    // ── 3. Load questions (include bank_question_id for curated sessions) ─────
-    const { data: questions } = await supabase
-      .from('questions')
-      .select('id, question_text, ideal_answer, order_index, bank_question_id')
-      .eq('session_id', session_id)
-      .order('order_index', { ascending: true });
+    // ── 2. Load turns + questions ─────────────────────────────────────────────
+    const [{ data: turns }, { data: questions }] = await Promise.all([
+      supabase
+        .from('turns')
+        .select('turn_number, transcription, question_id')
+        .eq('session_id', session_id)
+        .order('turn_number', { ascending: true }),
+      supabase
+        .from('questions')
+        .select('id, question_text, ideal_answer, order_index, bank_question_id')
+        .eq('session_id', session_id)
+        .order('order_index', { ascending: true }),
+    ]);
 
     if (!turns || !questions || turns.length === 0) {
       res.status(400).json({ error: 'No turns found for this session' });
       return;
     }
 
-    // ── 4. For curated sessions: fetch keywords from question_bank ─────────────
-    let keywordsMap = new Map<string, string[]>(); // bank_question_id → keywords[]
+    // ── 3. Fetch keywords for curated sessions ────────────────────────────────
+    let keywordsMap = new Map<string, string[]>();
 
     if (isCurated) {
       const bankIds = questions
@@ -151,13 +176,13 @@ router.post('/', async (req: Request, res: Response) => {
       }
     }
 
-    // ── 5. Build combined payload ─────────────────────────────────────────────
+    // ── 4. Build combined payload ─────────────────────────────────────────────
     const combined: CombinedQuestion[] = questions.map(q => {
       const turn = turns.find(t => t.question_id === q.id);
       const entry: CombinedQuestion = {
-        turn_number:      q.order_index,
-        question:         q.question_text,
-        ideal_answer:     q.ideal_answer,
+        turn_number:     q.order_index,
+        question:        q.question_text,
+        ideal_answer:    q.ideal_answer,
         candidate_answer: turn?.transcription || '[Sem resposta gravada]',
       };
       if (isCurated && q.bank_question_id) {
@@ -167,13 +192,10 @@ router.post('/', async (req: Request, res: Response) => {
       return entry;
     });
 
-    // ── 6. Select prompt by mode ──────────────────────────────────────────────
+    // ── 5. Generate evaluation ────────────────────────────────────────────────
     const prompt = isCurated ? buildCuratedPrompt(combined) : buildAiPrompt(combined);
 
-    req.log.info(
-      { session_id, isCurated, questions: combined.length },
-      '[evaluate] generating evaluation',
-    );
+    req.log.info({ session_id, isCurated, questions: combined.length }, '[evaluate] generating');
 
     const { object } = await generateObject({
       model: google('gemini-2.5-flash'),
@@ -181,35 +203,32 @@ router.post('/', async (req: Request, res: Response) => {
       prompt,
     });
 
-    // ── 7. Persist evaluation ─────────────────────────────────────────────────
+    // ── 6. Persist ────────────────────────────────────────────────────────────
     const { data: existing } = await supabase
       .from('evaluations')
       .select('id')
       .eq('session_id', session_id)
       .maybeSingle();
 
+    const evalPayload = {
+      final_score:      object.final_score,
+      overall_feedback: object.overall_feedback,
+      insights:         object.insights,
+      turns_analysis:   object.turns_analysis,
+      raw_response:     object,           // study_agenda lives here
+    };
+
     if (existing?.id) {
-      await supabase.from('evaluations').update({
-        final_score:      object.final_score,
-        overall_feedback: object.overall_feedback,
-        insights:         object.insights,
-        turns_analysis:   object.turns_analysis,
-        raw_response:     object,
-      }).eq('id', existing.id);
+      await supabase.from('evaluations').update(evalPayload).eq('id', existing.id);
     } else {
       await supabase.from('evaluations').insert({
-        id:               crypto.randomUUID(),
+        id:         crypto.randomUUID(),
         session_id,
-        user_id:          user.id,
-        final_score:      object.final_score,
-        overall_feedback: object.overall_feedback,
-        insights:         object.insights,
-        turns_analysis:   object.turns_analysis,
-        raw_response:     object,
+        user_id:    user.id,
+        ...evalPayload,
       });
     }
 
-    // ── 8. Mark session completed ─────────────────────────────────────────────
     await supabase.from('sessions').update({
       status:       'completed',
       completed_at: new Date().toISOString(),
