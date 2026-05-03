@@ -55,7 +55,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       .select('id, subject, discipline, difficulty, questions_count, status, created_at, completed_at')
       .eq('id', sessionId)
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (error || !data) { res.status(404).json({ error: 'Session not found' }); return; }
 

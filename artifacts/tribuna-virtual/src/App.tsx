@@ -1,6 +1,6 @@
 import { Switch, Route } from 'wouter';
 import { useLocation } from 'wouter';
-import { useEffect } from 'react';
+import { useEffect, Component, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
@@ -15,6 +15,43 @@ import Perfil from './pages/Perfil';
 import SessionNew from './pages/SessionNew';
 import Session from './pages/Session';
 import Report from './pages/Report';
+
+// ─── Error Boundary ───────────────────────────────────────────────────────────
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          minHeight: '100vh', display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          background: '#0A0C0E', color: '#F0F0F0', gap: 16,
+        }}>
+          <p style={{ color: '#8A8F98', fontSize: '0.9rem' }}>
+            Algo deu errado. Recarregue a página.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            style={{
+              padding: '8px 20px', background: '#E63946', color: '#fff',
+              border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 600,
+            }}
+          >
+            Recarregar
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// ─── Query client ─────────────────────────────────────────────────────────────
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +69,8 @@ const pageVariants = {
 };
 
 const pageTransition = { duration: 0.22, ease: [0.16, 1, 0.3, 1] as number[] };
+
+// ─── Protected route ──────────────────────────────────────────────────────────
 
 function ProtectedRoute({ component: Component, shell }: { component: React.ComponentType; shell?: boolean }) {
   const { session, loading } = useAuth();
@@ -61,6 +100,8 @@ function ProtectedRoute({ component: Component, shell }: { component: React.Comp
   return <Component />;
 }
 
+// ─── Router ───────────────────────────────────────────────────────────────────
+
 function Router() {
   const [location] = useLocation();
   return (
@@ -89,15 +130,19 @@ function Router() {
   );
 }
 
+// ─── App ──────────────────────────────────────────────────────────────────────
+
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <OnboardingProvider>
-          <Router />
-          <OnboardingGuide />
-        </OnboardingProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <OnboardingProvider>
+            <Router />
+            <OnboardingGuide />
+          </OnboardingProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }

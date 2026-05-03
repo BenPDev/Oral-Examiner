@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { useAuth } from '../hooks/useAuth';
+import { AuthContext } from './AuthContext';
 
 interface OnboardingContextType {
   isFirstTime: boolean;
@@ -16,7 +16,8 @@ function storageKey(userId: string) {
 }
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const auth = useContext(AuthContext);
+  const user = auth?.user ?? null;
   const [isFirstTime, setIsFirstTime] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
 

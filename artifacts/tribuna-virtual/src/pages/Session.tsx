@@ -157,6 +157,7 @@ export default function Session() {
 
   const [questions, setQuestions]       = useState<Question[]>([]);
   const [loadError, setLoadError]       = useState<string | null>(null);
+  const [authTimedOut, setAuthTimedOut] = useState(false);
   const [sessionState, setSessionState] = useState<SessionState>('LENDO');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [timeLeft, setTimeLeft]         = useState(TIME_PER_QUESTION);
@@ -167,6 +168,15 @@ export default function Session() {
   const audioChunksRef   = useRef<Blob[]>([]);
   const streamRef        = useRef<MediaStream | null>(null);
   const submitTurnRef    = useRef<((blob: Blob) => Promise<void>) | null>(null);
+
+  // ── Auth timeout: if auth takes too long, show error ─────────────────────
+
+  useEffect(() => {
+    if (questions.length > 0 || loadError) return;
+    const t = setTimeout(() => setAuthTimedOut(true), 8000);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Load questions: sessionStorage first, then API fallback ──────────────
 
@@ -179,6 +189,7 @@ export default function Session() {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setQuestions(parsed);
+          setAuthTimedOut(false);
           return;
         }
       } catch { /* fall through */ }
@@ -192,6 +203,7 @@ export default function Session() {
       .then(data => {
         if (data.questions && data.questions.length > 0) {
           setQuestions(data.questions);
+          setAuthTimedOut(false);
           sessionStorage.setItem(`tv-questions-${sessionId}`, JSON.stringify(data.questions));
         } else {
           setLoadError('Sessão não encontrada ou sem questões.');
@@ -314,14 +326,15 @@ export default function Session() {
   // ── Loading / error ───────────────────────────────────────────────────────
 
   if (questions.length === 0) {
+    const displayError = loadError || (authTimedOut ? 'Tempo de carregamento excedido. Verifique sua conexão e tente novamente.' : null);
     return (
       <div className="session-page">
         <div className="grain-overlay" />
         <div className="session-loading">
-          <div className="loading-spinner" />
-          {loadError ? (
+          {!displayError && <div className="loading-spinner" />}
+          {displayError ? (
             <>
-              <p style={{ color: '#E63946', marginTop: '1rem' }}>{loadError}</p>
+              <p style={{ color: '#E63946', marginTop: '1rem' }}>{displayError}</p>
               <button className="btn-back cursor-pointer" style={{ marginTop: '1rem' }} onClick={() => navigate('/dashboard')}>
                 ← Voltar ao Dashboard
               </button>
