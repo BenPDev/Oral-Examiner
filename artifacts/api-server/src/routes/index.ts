@@ -7,6 +7,8 @@ import processTurnRouter from "./process-turn";
 import evaluateRouter from "./evaluate";
 import sessionsRouter from "./sessions";
 import sessionQuestionsRouter from "./session-questions";
+import disciplinesRouter from "./disciplines";
+import questionBankRouter from "./question-bank";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -19,5 +21,7 @@ router.use("/process-turn", upload.single('file'), processTurnRouter);
 router.use("/evaluate", evaluateRouter);
 router.use("/sessions", sessionsRouter);
 router.use("/sessions", sessionQuestionsRouter);
+router.use("/disciplines", disciplinesRouter);
+router.use("/question-bank", questionBankRouter);
 
 export default router;
