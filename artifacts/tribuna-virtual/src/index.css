@@ -641,6 +641,10 @@ button { font-family: inherit; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+@keyframes ping {
+  75%, 100% { transform: scale(2); opacity: 0; }
+}
+
 .loading-text-main {
   font-family: var(--font-title);
   font-size: 1rem;
