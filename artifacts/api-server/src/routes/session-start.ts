@@ -175,14 +175,15 @@ router.post('/', async (req: Request, res: Response) => {
       if (sessionError) throw sessionError;
 
       const questionsToInsert = bankQs.map((q, idx) => ({
-        id:           crypto.randomUUID(),
-        session_id:   session.id,
-        user_id:      user.id,
-        question_text: q.question_text,
-        ideal_answer: q.reference_answer,
-        topic:        q.topic,
-        difficulty:   'Padrão' as const,
-        order_index:  idx + 1,
+        id:               crypto.randomUUID(),
+        session_id:       session.id,
+        user_id:          user.id,
+        question_text:    q.question_text,
+        ideal_answer:     q.reference_answer,
+        topic:            q.topic,
+        difficulty:       'Padrão' as const,
+        order_index:      idx + 1,
+        bank_question_id: q.id,   // link to origin in question_bank for evaluation enrichment
       }));
 
       const { error: questionsError } = await supabase.from('questions').insert(questionsToInsert);
