@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Zap, ListTodo, BookOpen, Target, CalendarDays,
+  CheckCircle2, AlertCircle, XCircle,
+  ChevronDown, ChevronRight, History, LayoutDashboard, Plus,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import {
   useEvaluation,
@@ -12,51 +17,28 @@ import {
   type SessionMeta,
 } from '../hooks/useSessions';
 
-// ── Motion variants ───────────────────────────────────────────────────────────
-
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
-const fadeUp = {
-  hidden: { opacity: 0, y: 18 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.16, 1, 0.3, 1] as any } },
-};
-
-// ── Design tokens ─────────────────────────────────────────────────────────────
-
-const T = {
-  red:    '#E63946',
-  green:  '#10B981',
-  amber:  '#F4A261',
-  crimson:'#EF4444',
-  dimText:'rgba(240,240,240,0.45)',
-  border: 'rgba(240,240,240,0.07)',
-  card:   'rgba(255,255,255,0.03)',
-  cardHover: 'rgba(255,255,255,0.055)',
-};
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function scoreColor(s: number) {
-  return s >= 7 ? T.green : s >= 5 ? T.amber : T.crimson;
+  return s >= 8 ? '#10B981' : s >= 5 ? '#F4A261' : '#EF4444';
 }
 
-function performanceTier(score: number): { label: string; color: string; bg: string } {
-  if (score >= 7) return { label: 'APROVADO', color: T.green, bg: 'rgba(16,185,129,0.1)' };
-  if (score >= 5) return { label: 'EM DESENVOLVIMENTO', color: T.amber, bg: 'rgba(244,162,97,0.1)' };
-  return { label: 'REPROVADO', color: T.crimson, bg: 'rgba(239,68,68,0.1)' };
+function tierLabel(s: number) {
+  return s >= 8 ? 'APTO' : s >= 5 ? 'EM DESENVOLVIMENTO' : 'CRÍTICO';
 }
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', {
     day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
   });
 }
 
 function estimateDuration(meta: SessionMeta): string | null {
   if (!meta.completed_at || !meta.created_at) return null;
   const mins = Math.round(
-    (new Date(meta.completed_at).getTime() - new Date(meta.created_at).getTime()) / 60000
+    (new Date(meta.completed_at).getTime() - new Date(meta.created_at).getTime()) / 60000,
   );
-  if (mins < 1) return null;
-  return `~${mins} min`;
+  return mins >= 1 ? `~${mins} min` : null;
 }
 
 // ── Loading screen ────────────────────────────────────────────────────────────
@@ -121,9 +103,10 @@ function LeitnerSyncBadge({ synced }: { synced: boolean }) {
       animate={{ opacity: 1, scale: 1 }}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '3px 10px', borderRadius: 4,
+        padding: '2px 10px',
         background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)',
-        color: T.green, fontSize: '0.7rem', letterSpacing: '0.06em', fontWeight: 600,
+        color: '#10B981', fontSize: '0.65rem', letterSpacing: '0.06em', fontWeight: 600,
+        fontFamily: 'var(--font-mono)',
       }}
     >
       ✓ LEITNER ATUALIZADO
@@ -131,234 +114,284 @@ function LeitnerSyncBadge({ synced }: { synced: boolean }) {
   );
 }
 
-// ── Section divider ───────────────────────────────────────────────────────────
+// ── Tab type ──────────────────────────────────────────────────────────────────
 
-function SectionDivider({ label }: { label: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
-      <span style={{
-        fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.14em',
-        color: T.red, fontFamily: 'JetBrains Mono, monospace',
-      }}>
-        {label}
-      </span>
-      <div style={{ flex: 1, height: 1, background: T.border }} />
-    </div>
-  );
-}
+type Tab = 'veredicto' | 'questoes' | 'agenda';
 
-// ── Score gauge ───────────────────────────────────────────────────────────────
+// ── Veredicto tab ─────────────────────────────────────────────────────────────
 
-function ScoreGauge({ score }: { score: number }) {
-  const color = scoreColor(score);
-  const tier  = performanceTier(score);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <motion.div
-        style={{
-          width: 120, height: 120, borderRadius: '50%',
-          border: `3px solid ${color}`,
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          boxShadow: `0 0 32px ${color}22`,
-        }}
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.1, type: 'spring', stiffness: 200 }}
-      >
-        <motion.span
-          style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '2.2rem', fontWeight: 700, color, lineHeight: 1 }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.35 }}
-        >
-          {score.toFixed(1)}
-        </motion.span>
-        <span style={{ fontSize: '0.7rem', color: T.dimText, marginTop: 2 }}>/10</span>
-      </motion.div>
+function TabVeredicto({ evaluation }: { evaluation: Evaluation }) {
+  const color = scoreColor(evaluation.final_score);
 
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.45 }}
-        style={{
-          padding: '4px 14px', borderRadius: 4,
-          background: tier.bg, border: `1px solid ${tier.color}33`,
-          color: tier.color, fontSize: '0.65rem', fontWeight: 700,
-          letterSpacing: '0.12em', fontFamily: 'JetBrains Mono, monospace',
-        }}
-      >
-        {tier.label}
-      </motion.div>
-    </div>
-  );
-}
-
-// ── Competency bar ────────────────────────────────────────────────────────────
-
-function CompetencyBar({ label, score, index }: { label: string; score: number; index: number }) {
-  const color = scoreColor(score);
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 }}>
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '80%' }}>{label}</span>
-        <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem', color, flexShrink: 0 }}>
-          {score.toFixed(1)}
-        </span>
-      </div>
-      <div style={{ height: 3, background: 'rgba(255,255,255,0.06)', borderRadius: 2, overflow: 'hidden' }}>
-        <motion.div
-          style={{ height: '100%', background: color, borderRadius: 2 }}
-          initial={{ width: 0 }}
-          animate={{ width: `${(score / 10) * 100}%` }}
-          transition={{ duration: 0.9, ease: 'easeOut', delay: 0.2 + index * 0.08 }}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ── Insight card ──────────────────────────────────────────────────────────────
-
-const insightConfig = {
-  strength:         { color: T.green,  icon: '✓', label: 'Acerto' },
-  weakness:         { color: T.amber,  icon: '△', label: 'Lacuna' },
-  critical_omission:{ color: T.crimson,icon: '✕', label: 'Omissão Crítica' },
-};
-
-function InsightCard({ type, text }: { type: keyof typeof insightConfig; text: string }) {
-  const cfg = insightConfig[type];
   return (
     <motion.div
-      variants={fadeUp}
-      style={{
-        padding: '14px 16px',
-        background: T.card,
-        border: `1px solid ${T.border}`,
-        borderLeft: `3px solid ${cfg.color}`,
-        borderRadius: 6,
-      }}
+      key="veredicto"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28 }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <span style={{ color: cfg.color, fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.08em' }}>
-          {cfg.icon} {cfg.label.toUpperCase()}
-        </span>
+      {/* Top 2-col grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 40 }}>
+
+        {/* Left — Score + feedback */}
+        <div className="cockpit-panel" style={{
+          background: 'var(--surface-low)', border: '1px solid var(--border)',
+          padding: '28px 28px', position: 'relative', overflow: 'hidden',
+        }}>
+          <div style={{
+            position: 'absolute', top: 0, right: 0,
+            width: 120, height: 120,
+            background: 'rgba(230,57,70,0.05)', borderRadius: '50%', filter: 'blur(40px)',
+          }} />
+
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 24 }}>
+            {/* Score circle */}
+            <div style={{ position: 'relative', flexShrink: 0, width: 108, height: 108 }}>
+              <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
+                <circle cx="54" cy="54" r="50" fill="none" stroke="var(--surface-mid)" strokeWidth="4" />
+                <circle
+                  cx="54" cy="54" r="50" fill="none"
+                  stroke={color} strokeWidth="4"
+                  strokeDasharray={`${(evaluation.final_score / 10) * 314} 314`}
+                  strokeLinecap="round"
+                  style={{ transition: 'stroke-dasharray 1s ease-out' }}
+                />
+              </svg>
+              <div style={{
+                position: 'absolute', inset: 0,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <span style={{ fontFamily: 'var(--font-title)', fontSize: '2rem', fontWeight: 800, color, lineHeight: 1 }}>
+                  {evaluation.final_score.toFixed(1)}
+                </span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 2 }}>
+                  SCORE
+                </span>
+              </div>
+            </div>
+
+            <div style={{ flex: 1 }}>
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.65rem', color: 'var(--text-dim)', marginBottom: 4 }}>
+                  Status do Sistema
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6,
+                  fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700,
+                  letterSpacing: '0.08em', color }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
+                  {tierLabel(evaluation.final_score)}
+                </div>
+              </div>
+              <h3 style={{ fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, marginBottom: 8, color: 'var(--text-high)' }}>
+                Parecer Global
+              </h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0 }}>
+                {evaluation.overall_feedback}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right — Competency map */}
+        <div className="cockpit-panel" style={{
+          background: 'var(--surface-low)', border: '1px solid var(--border)', padding: '28px 28px',
+        }}>
+          <h3 style={{
+            fontFamily: 'var(--font-title)', fontSize: '0.9rem', fontWeight: 700, marginBottom: 20,
+            display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-high)',
+          }}>
+            <span style={{ width: 6, height: 6, background: 'var(--primary-red)', flexShrink: 0 }} />
+            Mapa de Competências
+          </h3>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {evaluation.turns_analysis.map((turn, i) => {
+              const c = scoreColor(turn.score);
+              return (
+                <div key={i}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-high)', maxWidth: '72%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {turn.topic || `Questão ${turn.turn_number}`}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: c, fontWeight: 700 }}>
+                      {turn.score.toFixed(1)}/10
+                    </span>
+                  </div>
+                  <div style={{ height: 4, background: 'var(--surface-mid)', overflow: 'hidden' }}>
+                    <motion.div
+                      style={{ height: '100%', background: c }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${(turn.score / 10) * 100}%` }}
+                      transition={{ duration: 0.9, ease: 'easeOut', delay: 0.15 + i * 0.08 }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{
+            marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border)',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.63rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
+              MÉDIA GERAL
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.83rem', fontWeight: 700, color: scoreColor(evaluation.final_score) }}>
+              {evaluation.final_score.toFixed(1)} / 10
+            </span>
+          </div>
+        </div>
       </div>
-      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>{text}</p>
+
+      {/* Insights grid */}
+      {evaluation.insights.length > 0 && (
+        <div>
+          <h3 style={{
+            fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 700, marginBottom: 16,
+            display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-high)',
+          }}>
+            <span style={{ width: 6, height: 6, background: 'var(--primary-red)', flexShrink: 0 }} />
+            Diagnóstico Tático
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {evaluation.insights.map((insight, i) => {
+              const cfg = {
+                strength:         { color: '#10B981', Icon: CheckCircle2, label: 'Acerto' },
+                weakness:         { color: '#F4A261', Icon: AlertCircle,  label: 'Lacuna' },
+                critical_omission:{ color: '#EF4444', Icon: XCircle,      label: 'Omissão Crítica' },
+              }[insight.type] ?? { color: 'var(--text-dim)', Icon: AlertCircle, label: insight.type };
+
+              return (
+                <div key={i} className="cockpit-card-clip" style={{
+                  background: 'var(--surface-low)',
+                  borderTop: '1px solid var(--border)', borderRight: '1px solid var(--border)',
+                  borderBottom: '1px solid var(--border)',
+                  borderLeft: `2px solid ${cfg.color}`,
+                  padding: '14px 16px',
+                  display: 'flex', gap: 12,
+                }}>
+                  <div style={{ marginTop: 2, flexShrink: 0, color: cfg.color }}>
+                    <cfg.Icon size={14} />
+                  </div>
+                  <div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-dim)', marginBottom: 6 }}>
+                      {cfg.label}
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                      {insight.text}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }
 
-// ── Question accordion ────────────────────────────────────────────────────────
+// ── Por Questão tab ───────────────────────────────────────────────────────────
 
-function QuestionCard({ turn, isOpen, onToggle }: {
-  turn: TurnAnalysis;
-  isOpen: boolean;
-  onToggle: () => void;
+function QuestionAccordion({ turn, isOpen, onToggle }: {
+  turn: TurnAnalysis; isOpen: boolean; onToggle: () => void;
 }) {
   const color = scoreColor(turn.score);
-
   return (
-    <motion.div
-      variants={fadeUp}
-      style={{
-        border: `1px solid ${isOpen ? T.border : T.border}`,
-        borderRadius: 8,
-        overflow: 'hidden',
-        background: isOpen ? T.cardHover : T.card,
-        transition: 'background 0.2s',
-      }}
-    >
-      {/* Header (always visible) */}
+    <div className="cockpit-card-clip" style={{
+      background: 'var(--surface-low)', border: '1px solid var(--border)',
+    }}>
       <button
         onClick={onToggle}
-        className="cursor-pointer"
         style={{
           width: '100%', display: 'flex', alignItems: 'center',
-          gap: 14, padding: '14px 18px',
-          background: 'none', border: 'none', textAlign: 'left',
-          cursor: 'pointer',
+          justifyContent: 'space-between', padding: '16px 18px',
+          background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
         }}
       >
-        <span style={{
-          fontFamily: 'JetBrains Mono, monospace', fontSize: '0.65rem',
-          color: T.dimText, letterSpacing: '0.08em', flexShrink: 0,
-          minWidth: 28,
-        }}>
-          Q{turn.turn_number}
-        </span>
-        <span style={{ flex: 1, fontSize: '0.83rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-          {turn.topic || `Questão ${turn.turn_number}`}
-        </span>
-        <span style={{
-          fontFamily: 'JetBrains Mono, monospace', fontSize: '0.9rem',
-          fontWeight: 700, color, flexShrink: 0,
-        }}>
-          {turn.score.toFixed(1)}
-        </span>
-        <span style={{ color: T.dimText, fontSize: '0.75rem', flexShrink: 0, transition: 'transform 0.2s',
-          transform: isOpen ? 'rotate(90deg)' : 'none' }}>
-          ›
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
+          <span style={{
+            fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700,
+            background: 'var(--surface-mid)', color: 'var(--primary-red)',
+            padding: '3px 8px', flexShrink: 0,
+          }}>
+            Q{String(turn.turn_number).padStart(2, '0')}
+          </span>
+          <span style={{
+            fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '0.9rem',
+            color: 'var(--text-high)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          }}>
+            {turn.topic || `Questão ${turn.turn_number}`}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0, marginLeft: 12 }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.83rem', fontWeight: 700, color }}>
+            {turn.score.toFixed(1)}/10
+          </span>
+          <span style={{ color: 'var(--text-dim)' }}>
+            {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </span>
+        </div>
       </button>
 
-      {/* Expanded body */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: 'easeInOut' }}
+            transition={{ duration: 0.26, ease: 'easeInOut' }}
             style={{ overflow: 'hidden' }}
           >
-            <div style={{ padding: '0 18px 20px', borderTop: `1px solid ${T.border}` }}>
+            <div style={{ padding: '0 18px 20px', borderTop: '1px solid var(--border)' }}>
 
               {/* Question text */}
-              <div style={{ marginTop: 16, marginBottom: 14 }}>
+              {turn.question_text && (
                 <p style={{
-                  margin: 0, fontSize: '0.83rem',
-                  color: 'var(--text-primary)', lineHeight: 1.7,
-                  fontStyle: 'italic', opacity: 0.8,
+                  margin: '16px 0 14px', fontSize: '0.83rem',
+                  color: 'var(--text-muted)', lineHeight: 1.7, fontStyle: 'italic',
                 }}>
                   "{turn.question_text}"
                 </p>
-              </div>
+              )}
 
-              {/* Argumentation structure */}
+              {/* Argumentation */}
               {turn.argumentation_structure && (
-                <div style={{ marginBottom: 16, padding: '10px 14px',
-                  background: 'rgba(255,255,255,0.03)', borderRadius: 5,
-                  borderLeft: `2px solid rgba(240,240,240,0.15)` }}>
-                  <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em',
-                    color: T.dimText, display: 'block', marginBottom: 4 }}>
-                    ESTRUTURA ARGUMENTATIVA
+                <div style={{
+                  marginBottom: 16, padding: '10px 14px',
+                  background: 'var(--surface-mid)', borderLeft: '2px solid var(--border-mid)',
+                }}>
+                  <span style={{
+                    display: 'block', marginBottom: 6,
+                    fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                    textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--text-dim)',
+                  }}>
+                    Estrutura Argumentativa
                   </span>
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65 }}>
                     {turn.argumentation_structure}
                   </p>
                 </div>
               )}
 
-              {/* Feedback */}
-              <p style={{ margin: '0 0 16px', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                {turn.feedback}
-              </p>
-
               {/* Key points grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 16 }}>
                 {turn.key_points_hit.length > 0 && (
                   <div>
-                    <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em',
-                      color: T.green, display: 'block', marginBottom: 8 }}>
-                      ✓ PONTOS ACERTADOS
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      {turn.key_points_hit.map((p, i) => (
-                        <div key={i} style={{ fontSize: '0.78rem', color: 'var(--text-secondary)',
-                          padding: '4px 8px', background: 'rgba(16,185,129,0.06)',
-                          borderRadius: 4, lineHeight: 1.5 }}>
-                          {p}
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12,
+                      fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                      textTransform: 'uppercase', letterSpacing: '0.1em', color: '#10B981',
+                    }}>
+                      <CheckCircle2 size={12} /> Pontos Atingidos
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {turn.key_points_hit.map((pt, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <span style={{ color: '#10B981', fontSize: '0.55rem', marginTop: 4, flexShrink: 0 }}>■</span>
+                          {pt}
                         </div>
                       ))}
                     </div>
@@ -366,16 +399,18 @@ function QuestionCard({ turn, isOpen, onToggle }: {
                 )}
                 {turn.key_points_missed.length > 0 && (
                   <div>
-                    <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em',
-                      color: T.crimson, display: 'block', marginBottom: 8 }}>
-                      ✕ PONTOS OMITIDOS
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      {turn.key_points_missed.map((p, i) => (
-                        <div key={i} style={{ fontSize: '0.78rem', color: 'var(--text-secondary)',
-                          padding: '4px 8px', background: 'rgba(239,68,68,0.06)',
-                          borderRadius: 4, lineHeight: 1.5 }}>
-                          {p}
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12,
+                      fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                      textTransform: 'uppercase', letterSpacing: '0.1em', color: '#EF4444',
+                    }}>
+                      <XCircle size={12} /> Pontos Omitidos
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {turn.key_points_missed.map((pt, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <span style={{ color: '#EF4444', fontSize: '0.55rem', marginTop: 4, flexShrink: 0 }}>■</span>
+                          {pt}
                         </div>
                       ))}
                     </div>
@@ -385,19 +420,20 @@ function QuestionCard({ turn, isOpen, onToggle }: {
 
               {/* Doctrine references */}
               {turn.doctrine_references && turn.doctrine_references.length > 0 && (
-                <div style={{ padding: '10px 14px', background: 'rgba(230,57,70,0.04)',
-                  border: `1px solid rgba(230,57,70,0.15)`, borderRadius: 5 }}>
-                  <span style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em',
-                    color: T.red, display: 'block', marginBottom: 8 }}>
-                    REFERÊNCIAS PARA ESTUDO
+                <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                  <span style={{
+                    display: 'block', marginBottom: 10,
+                    fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                    textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-dim)',
+                  }}>
+                    Referências Doutrinárias & Jurisprudenciais
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {turn.doctrine_references.map((ref, i) => (
                       <span key={i} style={{
-                        fontSize: '0.72rem', padding: '3px 8px',
-                        background: 'rgba(230,57,70,0.08)', borderRadius: 3,
-                        color: 'var(--text-secondary)',
-                        fontFamily: 'JetBrains Mono, monospace',
+                        fontFamily: 'var(--font-mono)', fontSize: '0.7rem', padding: '3px 8px',
+                        background: 'var(--surface-mid)', border: '1px solid var(--border)',
+                        color: 'var(--text-high)',
                       }}>
                         {ref}
                       </span>
@@ -409,60 +445,122 @@ function QuestionCard({ turn, isOpen, onToggle }: {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }
 
-// ── Study agenda ──────────────────────────────────────────────────────────────
+function TabQuestoes({ evaluation }: { evaluation: Evaluation }) {
+  const [openTurn, setOpenTurn] = useState<number | null>(
+    evaluation.turns_analysis[0]?.turn_number ?? null,
+  );
 
-const agendaConfig = {
-  alta:  { color: T.crimson, dot: '●', label: 'ALTA PRIORIDADE' },
-  media: { color: T.amber,   dot: '●', label: 'MÉDIA PRIORIDADE' },
-  baixa: { color: T.green,   dot: '●', label: 'BAIXA PRIORIDADE' },
-};
-
-function AgendaItem({ item, index }: { item: StudyAgendaItem; index: number }) {
-  const cfg = agendaConfig[item.priority];
   return (
     <motion.div
-      variants={fadeUp}
-      style={{ padding: '16px 18px', background: T.card,
-        border: `1px solid ${T.border}`, borderRadius: 6, borderLeft: `3px solid ${cfg.color}` }}
+      key="questoes"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28 }}
+      style={{ maxWidth: 800, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ color: cfg.color, fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em' }}>
-          {cfg.dot} {cfg.label}
-        </span>
-        <span style={{ color: T.dimText, fontSize: '0.65rem',
-          fontFamily: 'JetBrains Mono, monospace' }}>
-          #{String(index + 1).padStart(2, '0')}
-        </span>
-      </div>
-      <h4 style={{ margin: '0 0 6px', fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-        {item.topico}
-      </h4>
-      <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-        {item.descricao}
-      </p>
-      {item.referencias && item.referencias.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {item.referencias.map((ref, i) => (
-            <span key={i} style={{
-              fontSize: '0.7rem', padding: '2px 8px',
-              background: `${cfg.color}0f`, border: `1px solid ${cfg.color}25`,
-              borderRadius: 3, color: 'var(--text-secondary)',
-              fontFamily: 'JetBrains Mono, monospace',
-            }}>
-              {ref}
-            </span>
-          ))}
-        </div>
-      )}
+      {evaluation.turns_analysis.map(turn => (
+        <QuestionAccordion
+          key={turn.turn_number}
+          turn={turn}
+          isOpen={openTurn === turn.turn_number}
+          onToggle={() => setOpenTurn(p => p === turn.turn_number ? null : turn.turn_number)}
+        />
+      ))}
     </motion.div>
   );
 }
 
-// ── Main report content ───────────────────────────────────────────────────────
+// ── Agenda tab ────────────────────────────────────────────────────────────────
+
+function TabAgenda({ evaluation }: { evaluation: Evaluation }) {
+  const ordered = [...(evaluation.study_agenda ?? [])].sort((a, b) => {
+    return { alta: 0, media: 1, baixa: 2 }[a.priority] - { alta: 0, media: 1, baixa: 2 }[b.priority];
+  });
+
+  const agendaConfig = {
+    alta:  { color: '#EF4444', letter: 'A', label: 'Alta Prioridade' },
+    media: { color: '#F4A261', letter: 'M', label: 'Média Prioridade' },
+    baixa: { color: '#10B981', letter: 'B', label: 'Baixa Prioridade' },
+  };
+
+  return (
+    <motion.div
+      key="agenda"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28 }}
+      style={{ maxWidth: 800, margin: '0 auto' }}
+    >
+      <h3 style={{
+        fontFamily: 'var(--font-title)', fontSize: '1rem', fontWeight: 700, marginBottom: 20,
+        display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-high)',
+      }}>
+        <span style={{ width: 6, height: 6, background: 'var(--primary-red)', flexShrink: 0 }} />
+        Plano de Ação
+      </h3>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {ordered.map((item, idx) => {
+          const cfg = agendaConfig[item.priority];
+          return (
+            <div key={idx} className="cockpit-card-clip" style={{
+              background: 'var(--surface-low)', border: '1px solid var(--border)',
+              padding: '20px 22px',
+              display: 'flex', gap: 20,
+            }}>
+              <div style={{ flexShrink: 0, width: 52 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: 'var(--text-dim)', textTransform: 'uppercase', marginBottom: 4 }}>
+                  Prior.
+                </div>
+                <div style={{ fontFamily: 'var(--font-title)', fontSize: '2.8rem', fontWeight: 800, lineHeight: 1, color: cfg.color }}>
+                  {cfg.letter}
+                </div>
+              </div>
+
+              <div style={{ flex: 1 }}>
+                <h4 style={{ fontFamily: 'var(--font-title)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-high)', marginBottom: 6 }}>
+                  {item.topico}
+                </h4>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, marginBottom: 12 }}>
+                  {item.descricao}
+                </p>
+                {item.referencias && item.referencias.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {item.referencias.map((ref, rIdx) => (
+                      <span key={rIdx} style={{
+                        fontFamily: 'var(--font-mono)', fontSize: '0.65rem', padding: '3px 8px',
+                        background: `${cfg.color}12`, border: `1px solid ${cfg.color}28`,
+                        color: cfg.color, textTransform: 'uppercase', letterSpacing: '0.04em',
+                      }}>
+                        {ref}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{
+        marginTop: 16, padding: '12px 16px',
+        background: 'rgba(230,57,70,0.04)', border: '1px solid rgba(230,57,70,0.12)',
+      }}>
+        <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+          <strong style={{ color: 'var(--text-muted)' }}>Como usar esta agenda:</strong>
+          {' '}Estude os itens de alta prioridade antes da próxima simulação. Use o Banco Curado para praticar as matérias com maior déficit.
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Report content (cockpit) ──────────────────────────────────────────────────
 
 function ReportContent({
   evaluation, meta, onNew, onHistory, onDashboard, leitnerSynced,
@@ -474,202 +572,125 @@ function ReportContent({
   onDashboard:   () => void;
   leitnerSynced: boolean;
 }) {
-  const [openTurn, setOpenTurn] = useState<number | null>(null);
-
-  const tier     = performanceTier(evaluation.final_score);
-  const duration = meta ? estimateDuration(meta) : null;
+  const [activeTab, setActiveTab] = useState<Tab>('veredicto');
   const isCurated = !!meta?.discipline;
+  const duration  = meta ? estimateDuration(meta) : null;
 
-  const orderedAgenda = [...(evaluation.study_agenda ?? [])].sort((a, b) => {
-    const order = { alta: 0, media: 1, baixa: 2 };
-    return order[a.priority] - order[b.priority];
-  });
+  const TABS: { id: Tab; label: string; Icon: React.ElementType }[] = [
+    { id: 'veredicto', label: 'Veredicto',   Icon: Zap },
+    { id: 'questoes',  label: 'Por Questão', Icon: ListTodo },
+    { id: 'agenda',    label: 'Agenda',      Icon: BookOpen },
+  ];
 
   return (
-    <motion.div
-      className="report-page"
-      variants={container}
-      initial="hidden"
-      animate="show"
-      style={{ maxWidth: 900, margin: '0 auto' }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
 
-      {/* ── 1. Laudo Header ───────────────────────────────────── */}
-      <motion.div variants={fadeUp} style={{
-        padding: '18px 22px',
-        background: T.card,
-        border: `1px solid ${T.border}`,
-        borderRadius: 8,
-        marginBottom: 24,
+      {/* ── Cockpit Header ──────────────────────────────────────────────────── */}
+      <header style={{
+        position: 'sticky', top: 60, zIndex: 40,
+        background: 'var(--surface-low)', borderBottom: '1px solid var(--border)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <span style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.16em',
-                color: T.dimText, fontFamily: 'JetBrains Mono, monospace' }}>
-                LAUDO DE DESEMPENHO JURÍDICO
-              </span>
+        {/* Top info bar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10B981', animation: 'pulse 2s infinite', flexShrink: 0 }} />
+              <h1 style={{
+                fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '1rem',
+                textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-high)',
+              }}>
+                Simulação Encerrada
+              </h1>
               <LeitnerSyncBadge synced={leitnerSynced} />
             </div>
-            <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              {meta?.subject ?? 'Simulação'}
-            </h1>
-          </div>
-          <div style={{
-            fontFamily: 'JetBrains Mono, monospace', fontSize: '0.72rem',
-            color: T.dimText, textAlign: 'right', lineHeight: 1.8,
-          }}>
+
             {meta && (
-              <>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                  <span style={{
-                    fontSize: '0.65rem', fontWeight: 600, letterSpacing: '0.06em',
-                    color: isCurated ? T.green : '#6B7FF0',
-                    background: isCurated ? 'rgba(16,185,129,0.1)' : 'rgba(107,127,240,0.1)',
-                    border: `1px solid ${isCurated ? 'rgba(16,185,129,0.25)' : 'rgba(107,127,240,0.25)'}`,
-                    borderRadius: 3, padding: '1px 6px',
-                  }}>
-                    {isCurated ? 'BANCO CURADO' : 'GERADA POR IA'}
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 14,
+                fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--text-dim)',
+              }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Target size={11} />
+                  {meta.subject}
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <ListTodo size={11} />
+                  {meta.questions_count} Qs
+                </span>
+                {meta.completed_at && (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <CalendarDays size={11} />
+                    {formatDate(meta.completed_at)}
+                    {duration && ` · ${duration}`}
                   </span>
-                  <span style={{ fontSize: '0.65rem', color: T.dimText,
-                    background: 'rgba(255,255,255,0.04)', borderRadius: 3, padding: '1px 6px',
-                    border: `1px solid ${T.border}` }}>
-                    {meta.difficulty}
-                  </span>
-                </div>
-                <div style={{ marginTop: 6 }}>
-                  {formatDate(meta.created_at)}
-                  {' · '}{meta.questions_count} questões
-                  {duration && <>{' · '}{duration}</>}
-                </div>
-              </>
+                )}
+                <span style={{
+                  fontSize: '0.6rem', fontWeight: 600, letterSpacing: '0.06em',
+                  padding: '1px 6px',
+                  background: isCurated ? 'rgba(16,185,129,0.1)' : 'rgba(107,127,240,0.1)',
+                  border: isCurated ? '1px solid rgba(16,185,129,0.25)' : '1px solid rgba(107,127,240,0.25)',
+                  color: isCurated ? '#10B981' : '#6B7FF0',
+                }}>
+                  {isCurated ? 'BANCO CURADO' : 'GERADA POR IA'}
+                </span>
+              </div>
             )}
           </div>
-        </div>
-      </motion.div>
 
-      {/* ── 2. Veredicto + Mapa de Competências ──────────────── */}
-      <motion.div variants={fadeUp} style={{
-        display: 'grid',
-        gridTemplateColumns: 'auto 1fr',
-        gap: 24,
-        marginBottom: 24,
-        alignItems: 'start',
-      }}>
-        {/* Left: Score */}
-        <div style={{ padding: '22px 24px', background: T.card,
-          border: `1px solid ${T.border}`, borderRadius: 8,
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16,
-          minWidth: 180 }}>
-          <ScoreGauge score={evaluation.final_score} />
-          <p style={{
-            margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)',
-            lineHeight: 1.65, textAlign: 'center',
-          }}>
-            {evaluation.overall_feedback}
-          </p>
-        </div>
-
-        {/* Right: Competency bars */}
-        <div style={{ padding: '22px 24px', background: T.card,
-          border: `1px solid ${T.border}`, borderRadius: 8 }}>
-          <SectionDivider label="MAPA DE COMPETÊNCIAS" />
-          {evaluation.turns_analysis.map((t, i) => (
-            <CompetencyBar
-              key={t.turn_number}
-              label={t.topic || `Questão ${t.turn_number}`}
-              score={t.score}
-              index={i}
-            />
-          ))}
-          {/* Average reference line */}
-          <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.border}`,
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.68rem', color: T.dimText, letterSpacing: '0.08em' }}>MÉDIA GERAL</span>
-            <span style={{
-              fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8rem',
-              fontWeight: 700, color: scoreColor(evaluation.final_score),
-            }}>
-              {evaluation.final_score.toFixed(1)} / 10
-            </span>
+          {/* Action buttons */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              onClick={onHistory}
+              className="cockpit-btn-ghost"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <History size={12} />
+              <span>Histórico</span>
+            </button>
+            <button
+              onClick={onDashboard}
+              className="cockpit-btn-ghost"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <LayoutDashboard size={12} />
+              <span>Dashboard</span>
+            </button>
+            <button
+              onClick={onNew}
+              className="cockpit-btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <Plus size={12} />
+              <span>Nova</span>
+            </button>
           </div>
         </div>
-      </motion.div>
 
-      {/* ── 3. Insights ───────────────────────────────────────── */}
-      {evaluation.insights.length > 0 && (
-        <motion.div variants={fadeUp} style={{ marginBottom: 24 }}>
-          <SectionDivider label="ANÁLISE DE PONTOS" />
-          <motion.div
-            variants={container}
-            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-          >
-            {evaluation.insights.map((insight, i) => (
-              <InsightCard key={i} type={insight.type} text={insight.text} />
-            ))}
-          </motion.div>
-        </motion.div>
-      )}
-
-      {/* ── 4. Per-question accordion ─────────────────────────── */}
-      <motion.div variants={fadeUp} style={{ marginBottom: 24 }}>
-        <SectionDivider label="ANÁLISE POR QUESTÃO" />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {evaluation.turns_analysis.map(turn => (
-            <QuestionCard
-              key={turn.turn_number}
-              turn={turn}
-              isOpen={openTurn === turn.turn_number}
-              onToggle={() => setOpenTurn(prev => prev === turn.turn_number ? null : turn.turn_number)}
-            />
+        {/* Tab nav */}
+        <div style={{ display: 'flex', gap: 0, padding: '0 24px' }}>
+          {TABS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id)}
+              className={activeTab === id ? 'cockpit-tab cockpit-tab-active' : 'cockpit-tab cockpit-tab-inactive'}
+              style={{ display: 'flex', alignItems: 'center', gap: 7 }}
+            >
+              <Icon size={14} />
+              {label}
+            </button>
           ))}
         </div>
-        <p style={{ marginTop: 10, fontSize: '0.72rem', color: T.dimText, textAlign: 'center' }}>
-          Clique em cada questão para expandir a análise completa
-        </p>
-      </motion.div>
+      </header>
 
-      {/* ── 5. Study agenda ───────────────────────────────────── */}
-      {orderedAgenda.length > 0 && (
-        <motion.div variants={fadeUp} style={{ marginBottom: 24 }}>
-          <SectionDivider label="AGENDA DE ESTUDOS" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {orderedAgenda.map((item, i) => (
-              <AgendaItem key={i} item={item} index={i} />
-            ))}
-          </div>
-          <div style={{
-            marginTop: 14, padding: '10px 16px',
-            background: 'rgba(230,57,70,0.04)',
-            border: `1px solid rgba(230,57,70,0.12)`,
-            borderRadius: 6,
-          }}>
-            <p style={{ margin: 0, fontSize: '0.75rem', color: T.dimText, lineHeight: 1.6 }}>
-              <strong style={{ color: 'var(--text-secondary)' }}>Como usar esta agenda:</strong>
-              {' '}Estude os itens de alta prioridade antes da próxima simulação.
-              Use o Banco Curado para praticar especificamente as matérias com maior déficit.
-            </p>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ── 6. Actions ────────────────────────────────────────── */}
-      <motion.div
-        variants={fadeUp}
-        style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingBottom: 40 }}
-      >
-        <button className="btn-primary cursor-pointer" onClick={onNew} style={{ flex: '1 1 auto' }}>
-          Nova Simulação
-        </button>
-        <button className="btn-ghost cursor-pointer" onClick={onHistory}>
-          Ver Histórico
-        </button>
-        <button className="btn-ghost cursor-pointer" onClick={onDashboard}>
-          Dashboard
-        </button>
-      </motion.div>
-
-    </motion.div>
+      {/* ── Tab content ─────────────────────────────────────────────────────── */}
+      <main style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px 60px', width: '100%' }}>
+        <AnimatePresence mode="wait">
+          {activeTab === 'veredicto' && <TabVeredicto key="v" evaluation={evaluation} />}
+          {activeTab === 'questoes'  && <TabQuestoes  key="q" evaluation={evaluation} />}
+          {activeTab === 'agenda'    && <TabAgenda    key="a" evaluation={evaluation} />}
+        </AnimatePresence>
+      </main>
+    </div>
   );
 }
 
@@ -677,32 +698,25 @@ function ReportContent({
 
 export default function Report() {
   const { id: sessionId } = useParams<{ id: string }>();
-  const [, navigate]      = useLocation();
-  const { session }       = useAuth();
+  const [, navigate]       = useLocation();
+  const { session }        = useAuth();
   const invalidateSessions = useInvalidateSessions();
 
-  // ── Data fetching ─────────────────────────────────────────────────────────
   const { data: cachedEval, isLoading: cacheLoading, error: cacheError } = useEvaluation(sessionId);
   const { data: meta } = useSessionMeta(sessionId);
 
-  // ── AI generation (first visit only) ─────────────────────────────────────
   const [generated, setGenerated]   = useState<Evaluation | null>(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError]     = useState<string | null>(null);
-
-  // ── Leitner sync ──────────────────────────────────────────────────────────
   const [leitnerSynced, setLeitnerSynced] = useState(false);
   const leitnerSyncedRef = useRef(false);
 
   const syncLeitner = useCallback(async (evaluation: Evaluation) => {
     if (!session || !sessionId || leitnerSyncedRef.current) return;
-
     const raw = sessionStorage.getItem(`tv-bank-map-${sessionId}`);
     if (!raw) return;
-
     let bankMap: Record<string, string>;
-    try { bankMap = JSON.parse(raw); }
-    catch { return; }
+    try { bankMap = JSON.parse(raw); } catch { return; }
     if (!Object.keys(bankMap).length) return;
 
     let sessionQuestions: Array<{ id: string; order_index: number }> = [];
@@ -718,7 +732,6 @@ export default function Report() {
     }
 
     leitnerSyncedRef.current = true;
-
     await Promise.all(
       evaluation.turns_analysis
         .filter(t => turnToBankId[t.turn_number])
@@ -727,15 +740,13 @@ export default function Report() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
             body: JSON.stringify({ score: t.score }),
-          }).catch(() => {})
-        )
+          }).catch(() => {}),
+        ),
     );
-
     sessionStorage.removeItem(`tv-bank-map-${sessionId}`);
     setLeitnerSynced(true);
   }, [session, sessionId]);
 
-  // ── Generate evaluation (first time) ─────────────────────────────────────
   useEffect(() => {
     if (cacheLoading || cachedEval !== null || !session || !sessionId) return;
     let cancelled = false;
@@ -762,7 +773,6 @@ export default function Report() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheLoading, cachedEval, sessionId, session?.access_token]);
 
-  // Sync Leitner on cache re-visit
   useEffect(() => {
     if (cachedEval) syncLeitner(cachedEval);
   }, [cachedEval, syncLeitner]);

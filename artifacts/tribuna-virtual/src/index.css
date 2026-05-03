@@ -1067,6 +1067,88 @@ button { font-family: inherit; }
   transition: width 0.5s var(--ease-out);
 }
 
+/* ── COCKPIT REPORT ── */
+
+@keyframes cockpit-progress-grow {
+  from { width: 0; }
+  to   { width: var(--progress); }
+}
+
+.cockpit-panel {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.cockpit-card-clip {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+
+.cockpit-tab {
+  padding: 10px 0;
+  margin-right: 28px;
+  font-family: var(--font-title);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.cockpit-tab-active {
+  border-bottom-color: var(--primary-red);
+  color: var(--text-high);
+}
+
+.cockpit-tab-inactive {
+  color: var(--text-muted);
+}
+
+.cockpit-tab-inactive:hover {
+  color: var(--text-high);
+}
+
+.cockpit-btn-ghost {
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.cockpit-btn-ghost:hover {
+  color: var(--text-high);
+  background: var(--surface-mid);
+}
+
+.cockpit-btn-primary {
+  padding: 5px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary-red);
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.cockpit-btn-primary:hover {
+  opacity: 0.88;
+}
+
 /* ── REPORT PAGE ── */
 .report-page {
   position: relative;
