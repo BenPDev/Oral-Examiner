@@ -1,6 +1,6 @@
 import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
-import { useSessions } from '../hooks/useSessions';
+import { useSessions, usePrefetchEvaluation } from '../hooks/useSessions';
 import { FileText, ChevronRight } from 'lucide-react';
 
 const container = {
@@ -44,6 +44,7 @@ const formatDate = (iso: string) =>
 export default function Historico() {
   const [, navigate] = useLocation();
   const { data: sessions = [], isLoading, isError, refetch } = useSessions();
+  const prefetchEvaluation = usePrefetchEvaluation();
 
   return (
     <motion.div variants={container} initial="hidden" animate="show">
@@ -88,6 +89,7 @@ export default function Historico() {
                 className={`session-card ${isCompleted ? 'session-card--clickable' : ''}`}
                 variants={fadeUp}
                 whileHover={isCompleted ? { x: 4, transition: { duration: 0.15 } } : {}}
+                onHoverStart={() => isCompleted && prefetchEvaluation(s.id)}
                 onClick={() => isCompleted && navigate(`/session/${s.id}/report`)}
               >
                 <div className="session-card-left">

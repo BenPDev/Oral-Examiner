@@ -2,37 +2,16 @@ import { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
-import { useInvalidateSessions } from '../hooks/useSessions';
-
-interface Insight {
-  type: 'strength' | 'weakness' | 'critical_omission';
-  text: string;
-}
-
-interface TurnAnalysis {
-  turn_number: number;
-  question_text: string;
-  score: number;
-  feedback: string;
-  key_points_hit: string[];
-  key_points_missed: string[];
-}
-
-interface Evaluation {
-  final_score: number;
-  overall_feedback: string;
-  insights: Insight[];
-  turns_analysis: TurnAnalysis[];
-}
+import { useEvaluation, useInvalidateSessions, type Evaluation } from '../hooks/useSessions';
 
 const container = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
+  show: { transition: { staggerChildren: 0.07 } },
 };
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] } },
+  show:   { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.16, 1, 0.3, 1] } },
 };
 
 function AnalyticalLoadingScreen({ generating }: { generating: boolean }) {
@@ -65,20 +44,14 @@ function AnalyticalLoadingScreen({ generating }: { generating: boolean }) {
         <p className="oracle-subtitle">
           {generating ? 'Analisando sua performance jurídica' : 'Carregando relatório...'}
         </p>
-
         {generating && (
           <>
             <div className="oracle-steps">
               {steps.map((step, i) => (
-                <motion.div
-                  key={i}
-                  className={`oracle-step ${i === stepIndex ? 'active' : i < stepIndex ? 'done' : ''}`}
-                >
-                  <span className="step-dot">
-                    {i < stepIndex ? '✓' : i === stepIndex ? '▶' : '○'}
-                  </span>
+                <div key={i} className={`oracle-step ${i === stepIndex ? 'active' : i < stepIndex ? 'done' : ''}`}>
+                  <span className="step-dot">{i < stepIndex ? '✓' : i === stepIndex ? '▶' : '○'}</span>
                   <span className="step-text">{step}</span>
-                </motion.div>
+                </div>
               ))}
             </div>
             <div className="oracle-bar-track">
@@ -104,14 +77,14 @@ function ScoreGauge({ score }: { score: number }) {
         style={{ borderColor: color }}
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
-        transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
+        transition={{ delay: 0.15, type: 'spring', stiffness: 220 }}
       >
         <motion.span
           className="score-value"
           style={{ color }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.4 }}
         >
           {score.toFixed(1)}
         </motion.span>
@@ -121,101 +94,15 @@ function ScoreGauge({ score }: { score: number }) {
   );
 }
 
-const insightColors = {
-  strength:          '#10B981',
-  weakness:          '#F4A261',
-  critical_omission: '#EF4444',
-};
+const insightColors = { strength: '#10B981', weakness: '#F4A261', critical_omission: '#EF4444' };
+const insightLabels = { strength: '✓ Acerto', weakness: '⚠ Lacuna', critical_omission: '✕ Omissão Crítica' };
 
-const insightLabels = {
-  strength:          '✓ Acerto',
-  weakness:          '⚠ Lacuna',
-  critical_omission: '✕ Omissão Crítica',
-};
-
-export default function Report() {
-  const { id: sessionId } = useParams<{ id: string }>();
-  const [, navigate] = useLocation();
-  const { session } = useAuth();
-  const invalidateSessions = useInvalidateSessions();
-
-  const [evaluation, setEvaluation]   = useState<Evaluation | null>(null);
-  const [loading, setLoading]         = useState(true);
-  const [generating, setGenerating]   = useState(false);
-  const [fetchError, setFetchError]   = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!session || !sessionId) return;
-
-    const token = session.access_token;
-
-    async function load() {
-      try {
-        // ── 1. Try to read stored evaluation from DB (instant, no AI cost) ──
-        const getRes = await fetch(`/api/sessions/${sessionId}/evaluation`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (getRes.ok) {
-          const stored = await getRes.json();
-          setEvaluation(stored);
-          setLoading(false);
-          return;
-        }
-
-        // ── 2. Not found — generate with AI for the first time ──
-        if (getRes.status === 404) {
-          setGenerating(true);
-          const postRes = await fetch('/api/evaluate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ session_id: sessionId }),
-          });
-
-          if (!postRes.ok) {
-            const err = await postRes.json().catch(() => ({}));
-            throw new Error(err.error || `Erro ${postRes.status}`);
-          }
-
-          const generated = await postRes.json();
-          if (generated.error) throw new Error(generated.error);
-          setEvaluation(generated);
-          // Refresh sessions list so the score appears in Histórico/Dashboard
-          invalidateSessions();
-          return;
-        }
-
-        throw new Error(`Erro ${getRes.status}`);
-      } catch (err: any) {
-        setFetchError(err.message || 'Erro ao carregar avaliação');
-      } finally {
-        setLoading(false);
-        setGenerating(false);
-      }
-    }
-
-    void load();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, session?.access_token]);
-
-  if (loading) return <AnalyticalLoadingScreen generating={generating} />;
-
-  if (fetchError || !evaluation) {
-    return (
-      <div className="report-error-wrap">
-        <p style={{ color: 'var(--text-dim)', marginBottom: 16 }}>
-          {fetchError || 'Avaliação não encontrada.'}
-        </p>
-        <button className="btn-primary cursor-pointer" onClick={() => navigate('/historico')}>
-          Voltar ao Histórico
-        </button>
-      </div>
-    );
-  }
-
+function ReportContent({ evaluation, onNew, onHistory, onDashboard }: {
+  evaluation: Evaluation;
+  onNew: () => void;
+  onHistory: () => void;
+  onDashboard: () => void;
+}) {
   return (
     <motion.div className="report-page" variants={container} initial="hidden" animate="show">
       <motion.div className="report-intro" variants={fadeUp}>
@@ -223,7 +110,6 @@ export default function Report() {
       </motion.div>
 
       <div className="report-content">
-        {/* Overview */}
         <motion.div className="report-overview" variants={fadeUp}>
           <ScoreGauge score={evaluation.final_score} />
           <div className="overview-feedback">
@@ -232,7 +118,6 @@ export default function Report() {
           </div>
         </motion.div>
 
-        {/* Insights */}
         <motion.div className="insights-section" variants={fadeUp}>
           <h2 className="section-title">Análise de Pontos</h2>
           <motion.div className="insights-list" variants={container}>
@@ -252,7 +137,6 @@ export default function Report() {
           </motion.div>
         </motion.div>
 
-        {/* Per-question analysis */}
         <motion.div className="turns-section" variants={fadeUp}>
           <h2 className="section-title">Análise por Questão</h2>
           <motion.div variants={container}>
@@ -262,9 +146,7 @@ export default function Report() {
                 <motion.div key={i} className="turn-card" variants={fadeUp}>
                   <div className="turn-header">
                     <span className="turn-number">Questão {turn.turn_number}</span>
-                    <span className="turn-score" style={{ color: scoreColor }}>
-                      {turn.score.toFixed(1)}/10
-                    </span>
+                    <span className="turn-score" style={{ color: scoreColor }}>{turn.score.toFixed(1)}/10</span>
                   </div>
                   <p className="turn-question">{turn.question_text}</p>
                   <p className="turn-feedback">{turn.feedback}</p>
@@ -272,17 +154,13 @@ export default function Report() {
                     {turn.key_points_hit.length > 0 && (
                       <div className="diff-section diff-hit">
                         <div className="diff-label diff-label--hit">Pontos Acertados</div>
-                        {turn.key_points_hit.map((p, j) => (
-                          <div key={j} className="diff-item diff-item--hit">✓ {p}</div>
-                        ))}
+                        {turn.key_points_hit.map((p, j) => <div key={j} className="diff-item diff-item--hit">✓ {p}</div>)}
                       </div>
                     )}
                     {turn.key_points_missed.length > 0 && (
                       <div className="diff-section diff-missed">
                         <div className="diff-label diff-label--missed">Pontos Omitidos</div>
-                        {turn.key_points_missed.map((p, j) => (
-                          <div key={j} className="diff-item diff-item--missed">✕ {p}</div>
-                        ))}
+                        {turn.key_points_missed.map((p, j) => <div key={j} className="diff-item diff-item--missed">✕ {p}</div>)}
                       </div>
                     )}
                   </div>
@@ -292,19 +170,79 @@ export default function Report() {
           </motion.div>
         </motion.div>
 
-        {/* Actions */}
         <motion.div className="report-actions" variants={fadeUp}>
-          <button className="btn-primary cursor-pointer" onClick={() => navigate('/session/new')}>
-            Nova Simulação
-          </button>
-          <button className="btn-ghost cursor-pointer" onClick={() => navigate('/historico')}>
-            Ver Histórico
-          </button>
-          <button className="btn-ghost cursor-pointer" onClick={() => navigate('/dashboard')}>
-            Dashboard
-          </button>
+          <button className="btn-primary cursor-pointer" onClick={onNew}>Nova Simulação</button>
+          <button className="btn-ghost cursor-pointer" onClick={onHistory}>Ver Histórico</button>
+          <button className="btn-ghost cursor-pointer" onClick={onDashboard}>Dashboard</button>
         </motion.div>
       </div>
     </motion.div>
+  );
+}
+
+export default function Report() {
+  const { id: sessionId } = useParams<{ id: string }>();
+  const [, navigate] = useLocation();
+  const { session } = useAuth();
+  const invalidateSessions = useInvalidateSessions();
+
+  // ── 1. Try cache / DB (instant if prefetched or previously viewed) ──
+  const { data: cachedEval, isLoading: cacheLoading, error: cacheError } = useEvaluation(sessionId);
+
+  // ── 2. Generate with AI only when cache returns null (first time) ──
+  const [generated, setGenerated]     = useState<Evaluation | null>(null);
+  const [generating, setGenerating]   = useState(false);
+  const [genError, setGenError]       = useState<string | null>(null);
+
+  useEffect(() => {
+    // cacheLoading=false and cachedEval=null means 404 — needs generation
+    if (cacheLoading || cachedEval !== null || !session || !sessionId) return;
+
+    let cancelled = false;
+    setGenerating(true);
+
+    fetch('/api/evaluate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ session_id: sessionId }),
+    })
+      .then(r => { if (!r.ok) throw new Error(`Erro ${r.status}`); return r.json(); })
+      .then(data => {
+        if (cancelled) return;
+        if (data.error) throw new Error(data.error);
+        setGenerated(data);
+        invalidateSessions();
+      })
+      .catch(err => { if (!cancelled) setGenError(err.message); })
+      .finally(() => { if (!cancelled) setGenerating(false); });
+
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheLoading, cachedEval, sessionId, session?.access_token]);
+
+  const evaluation = cachedEval ?? generated;
+  const loading    = cacheLoading || generating;
+  const error      = (cacheError as Error)?.message || genError;
+
+  if (loading)  return <AnalyticalLoadingScreen generating={generating} />;
+
+  if (error || !evaluation) {
+    return (
+      <div className="report-error-wrap">
+        <p style={{ color: 'var(--text-dim)', marginBottom: 16 }}>{error || 'Avaliação não encontrada.'}</p>
+        <button className="btn-primary cursor-pointer" onClick={() => navigate('/historico')}>
+          Voltar ao Histórico
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ReportContent
+      evaluation={evaluation}
+      onNew={() => navigate('/session/new')}
+      onHistory={() => navigate('/historico')}
+      onDashboard={() => navigate('/dashboard')}
+    />
   );
 }
