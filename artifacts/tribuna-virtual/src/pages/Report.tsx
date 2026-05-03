@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
@@ -97,16 +97,45 @@ function ScoreGauge({ score }: { score: number }) {
 const insightColors = { strength: '#10B981', weakness: '#F4A261', critical_omission: '#EF4444' };
 const insightLabels = { strength: '✓ Acerto', weakness: '⚠ Lacuna', critical_omission: '✕ Omissão Crítica' };
 
-function ReportContent({ evaluation, onNew, onHistory, onDashboard }: {
+function LeitnerSyncBadge({ synced }: { synced: boolean }) {
+  if (!synced) return null;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.5 }}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '8px 14px',
+        background: 'rgba(45, 155, 90, 0.12)',
+        border: '1px solid rgba(45, 155, 90, 0.3)',
+        borderRadius: 8,
+        color: '#2D9B5A',
+        fontSize: '0.78rem',
+        letterSpacing: '0.04em',
+        marginTop: 10,
+      }}
+    >
+      <span>✓</span>
+      <span>Progresso Leitner atualizado para esta matéria</span>
+    </motion.div>
+  );
+}
+
+function ReportContent({ evaluation, onNew, onHistory, onDashboard, leitnerSynced }: {
   evaluation: Evaluation;
   onNew: () => void;
   onHistory: () => void;
   onDashboard: () => void;
+  leitnerSynced: boolean;
 }) {
   return (
     <motion.div className="report-page" variants={container} initial="hidden" animate="show">
       <motion.div className="report-intro" variants={fadeUp}>
         <p className="report-subtitle">Análise jurídica completa da sua simulação</p>
+        <LeitnerSyncBadge synced={leitnerSynced} />
       </motion.div>
 
       <div className="report-content">
@@ -186,18 +215,65 @@ export default function Report() {
   const { session } = useAuth();
   const invalidateSessions = useInvalidateSessions();
 
-  // ── 1. Try cache / DB (instant if prefetched or previously viewed) ──
+  // ── 1. Try cache / DB ────────────────────────────────────────────────────
   const { data: cachedEval, isLoading: cacheLoading, error: cacheError } = useEvaluation(sessionId);
 
-  // ── 2. Generate with AI only when cache returns null (first time) ──
-  const [generated, setGenerated]     = useState<Evaluation | null>(null);
-  const [generating, setGenerating]   = useState(false);
-  const [genError, setGenError]       = useState<string | null>(null);
+  // ── 2. Generate with AI only when cache returns null (first time) ────────
+  const [generated, setGenerated]   = useState<Evaluation | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError]     = useState<string | null>(null);
+
+  // ── 3. Leitner sync for curated sessions ─────────────────────────────────
+  const [leitnerSynced, setLeitnerSynced] = useState(false);
+  const leitnerSyncedRef = useRef(false);
+
+  const syncLeitner = useCallback(async (evaluation: Evaluation) => {
+    if (!session || !sessionId || leitnerSyncedRef.current) return;
+
+    const raw = sessionStorage.getItem(`tv-bank-map-${sessionId}`);
+    if (!raw) return; // not a curated session
+
+    let bankMap: Record<string, string>;
+    try { bankMap = JSON.parse(raw); }
+    catch { return; }
+
+    if (!Object.keys(bankMap).length) return;
+
+    // Recover the ordered questions to map order_index → bank_question_id
+    let sessionQuestions: Array<{ id: string; order_index: number }> = [];
+    try {
+      const storedQs = sessionStorage.getItem(`tv-questions-${sessionId}`);
+      if (storedQs) sessionQuestions = JSON.parse(storedQs);
+    } catch { /* no-op */ }
+
+    const turnToBankId: Record<number, string> = {};
+    for (const sq of sessionQuestions) {
+      const bankId = bankMap[sq.id];
+      if (bankId) turnToBankId[sq.order_index] = bankId;
+    }
+
+    leitnerSyncedRef.current = true;
+
+    const updates = evaluation.turns_analysis
+      .filter(t => turnToBankId[t.turn_number])
+      .map(t =>
+        fetch(`/api/question-bank/${turnToBankId[t.turn_number]}/progress`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ score: t.score }),
+        }).catch(() => { /* silent — Leitner sync failure never blocks the report */ }),
+      );
+
+    await Promise.all(updates);
+    sessionStorage.removeItem(`tv-bank-map-${sessionId}`);
+    setLeitnerSynced(true);
+  }, [session, sessionId]);
 
   useEffect(() => {
-    // cacheLoading=false and cachedEval=null means 404 — needs generation
     if (cacheLoading || cachedEval !== null || !session || !sessionId) return;
-
     let cancelled = false;
     setGenerating(true);
 
@@ -212,6 +288,7 @@ export default function Report() {
         if (data.error) throw new Error(data.error);
         setGenerated(data);
         invalidateSessions();
+        syncLeitner(data);
       })
       .catch(err => { if (!cancelled) setGenError(err.message); })
       .finally(() => { if (!cancelled) setGenerating(false); });
@@ -220,11 +297,16 @@ export default function Report() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheLoading, cachedEval, sessionId, session?.access_token]);
 
+  // Sync Leitner also when evaluation comes from cache (re-visit)
+  useEffect(() => {
+    if (cachedEval) syncLeitner(cachedEval);
+  }, [cachedEval, syncLeitner]);
+
   const evaluation = cachedEval ?? generated;
   const loading    = cacheLoading || generating;
   const error      = (cacheError as Error)?.message || genError;
 
-  if (loading)  return <AnalyticalLoadingScreen generating={generating} />;
+  if (loading) return <AnalyticalLoadingScreen generating={generating} />;
 
   if (error || !evaluation) {
     return (
@@ -243,6 +325,7 @@ export default function Report() {
       onNew={() => navigate('/session/new')}
       onHistory={() => navigate('/historico')}
       onDashboard={() => navigate('/dashboard')}
+      leitnerSynced={leitnerSynced}
     />
   );
 }

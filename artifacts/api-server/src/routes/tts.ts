@@ -12,18 +12,6 @@ const router = Router();
 
 const GOOGLE_TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 
-/**
- * Wrap a cross-examination question in SSML for dramatic judicial effect:
- * 1-second pause before speaking, slower rate, lower pitch.
- */
-function buildArguicaoSSML(question: string): string {
-  const escaped = question
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return `<speak><break time="1200ms"/><prosody rate="x-slow" pitch="-4st" volume="loud">${escaped}</prosody></speak>`;
-}
-
 async function synthesizeGoogleTTS(input: string): Promise<Buffer> {
   const apiKey = process.env.GOOGLE_TTS_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (!apiKey) throw new Error('GOOGLE_TTS_API_KEY not configured');
@@ -84,19 +72,16 @@ router.post('/', async (req: Request, res: Response) => {
     return;
   }
 
-  const { text, isArguicao } = req.body;
+  const { text } = req.body;
   if (!text || typeof text !== 'string') {
     res.status(400).json({ error: 'Missing text' });
     return;
   }
 
-  // Arguição gets SSML for dramatic judicial effect
-  const googleInput = isArguicao ? buildArguicaoSSML(text) : text;
-
   // ── 1. Google Cloud TTS (primary) ──
   try {
-    const audioBuffer = await synthesizeGoogleTTS(googleInput);
-    req.log.info({ bytes: audioBuffer.length, isArguicao }, '[tts] Google TTS ok');
+    const audioBuffer = await synthesizeGoogleTTS(text);
+    req.log.info({ bytes: audioBuffer.length }, '[tts] Google TTS ok');
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Content-Length', String(audioBuffer.length));
     res.setHeader('Cache-Control', 'no-store');

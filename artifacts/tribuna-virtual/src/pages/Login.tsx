@@ -165,7 +165,7 @@ export default function Login() {
             <div className="login-split-right-bottom">
               <div className="login-feature-card">
                 <p className="login-feature-text">
-                  Simulações por tema, tempo de resposta, gravação de áudio, arguição cruzada e histórico de evolução.
+                  Simulações por tema, banco de questões curado, Leitner, gravação de áudio e histórico de evolução.
                 </p>
               </div>
 
@@ -176,7 +176,7 @@ export default function Login() {
                 </div>
                 <div className="login-feature-tile">
                   <p className="login-feature-tile-label">Modo</p>
-                  <p className="login-feature-tile-value">Arguição oral</p>
+                  <p className="login-feature-tile-value">Banco curado</p>
                 </div>
               </div>
             </div>
