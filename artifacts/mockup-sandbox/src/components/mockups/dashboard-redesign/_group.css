@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg:           #0A0C0E;
+  --surface-low:  #111316;
+  --surface-mid:  #1A1C1E;
+  --surface-hi:   #22252A;
+  --border:       rgba(240,240,240,0.07);
+  --border-hi:    rgba(240,240,240,0.13);
+  --primary-red:  #E63946;
+  --red-glow:     rgba(230,57,70,0.18);
+  --success:      #2D9B5A;
+  --success-dim:  rgba(45,155,90,0.12);
+  --warning:      #F4A261;
+  --warning-dim:  rgba(244,162,97,0.12);
+  --diff-green:   #10B981;
+  --diff-red:     #EF4444;
+  --accent-blue:  #6B7FF0;
+  --text-hi:      #F0F0F0;
+  --text-mid:     #9CA3AF;
+  --text-lo:      #5B6068;
+  --font-title:   'Syne', sans-serif;
+  --font-body:    'Outfit', sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+}
