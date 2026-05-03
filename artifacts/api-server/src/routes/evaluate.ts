@@ -101,16 +101,32 @@ Gere uma nota final de 0 a 10 e feedback geral profissional.`;
       prompt,
     });
 
-    await supabase.from('evaluations').upsert({
-      id: crypto.randomUUID(),
-      session_id,
-      user_id: user.id,
-      final_score: object.final_score,
-      overall_feedback: object.overall_feedback,
-      insights: object.insights,
-      turns_analysis: object.turns_analysis,
-      raw_response: object,
-    }, { onConflict: 'session_id' });
+    const { data: existing } = await supabase
+      .from('evaluations')
+      .select('id')
+      .eq('session_id', session_id)
+      .maybeSingle();
+
+    if (existing?.id) {
+      await supabase.from('evaluations').update({
+        final_score: object.final_score,
+        overall_feedback: object.overall_feedback,
+        insights: object.insights,
+        turns_analysis: object.turns_analysis,
+        raw_response: object,
+      }).eq('id', existing.id);
+    } else {
+      await supabase.from('evaluations').insert({
+        id: crypto.randomUUID(),
+        session_id,
+        user_id: user.id,
+        final_score: object.final_score,
+        overall_feedback: object.overall_feedback,
+        insights: object.insights,
+        turns_analysis: object.turns_analysis,
+        raw_response: object,
+      });
+    }
 
     await supabase.from('sessions').update({
       status: 'completed',
