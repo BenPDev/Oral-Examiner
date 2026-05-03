@@ -1,0 +1,60 @@
+/* _editorial.css */
+.editorial-bg-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 40vw;
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  color: rgba(230, 57, 70, 0.03);
+  z-index: 0;
+  pointer-events: none;
+  line-height: 1;
+  user-select: none;
+}
+
+.editorial-hero {
+  position: relative;
+  min-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.editorial-separator {
+  width: 80px;
+  height: 2px;
+  background-color: #E63946;
+  margin: 2rem auto;
+}
+
+.editorial-line {
+  height: 1px;
+  background-color: rgba(230, 57, 70, 0.3);
+  width: 100%;
+}
+
+.editorial-card {
+  border-left: 3px solid rgba(230, 57, 70, 0.5);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 1.5rem;
+}
+
+.editorial-card.strength { border-left-color: #10B981; }
+.editorial-card.weakness { border-left-color: #F4A261; }
+.editorial-card.critical_omission { border-left-color: #EF4444; }
+
+.editorial-accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease-out;
+}
+.editorial-accordion-content.open {
+  grid-template-rows: 1fr;
+}
+.editorial-accordion-inner {
+  overflow: hidden;
+}

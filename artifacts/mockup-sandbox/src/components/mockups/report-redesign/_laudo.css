@@ -1,0 +1,39 @@
+.laudo-stamp {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid #E63946;
+  padding: 1.5rem 3rem;
+  transform: rotate(-2deg);
+  opacity: 0.9;
+}
+
+.laudo-stamp::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  right: -10px;
+  bottom: -10px;
+  border: 1px solid #E63946;
+  pointer-events: none;
+}
+
+.laudo-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.laudo-table th,
+.laudo-table td {
+  border: 1px solid rgba(240, 240, 240, 0.08);
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
+
+.laudo-table th {
+  color: #8A8F98;
+  font-weight: normal;
+}

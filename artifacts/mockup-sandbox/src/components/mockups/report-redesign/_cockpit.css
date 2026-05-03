@@ -1,0 +1,37 @@
+@keyframes progress-grow {
+  from { width: 0; }
+  to { width: var(--progress); }
+}
+
+.cockpit-progress-bar {
+  animation: progress-grow 1s ease-out forwards;
+}
+
+.cockpit-panel {
+  clip-path: polygon(
+    0 0, 
+    calc(100% - 12px) 0, 
+    100% 12px, 
+    100% 100%, 
+    12px 100%, 
+    0 calc(100% - 12px)
+  );
+}
+
+.cockpit-tab-active {
+  border-bottom: 2px solid var(--red-accent, #E63946);
+  color: var(--text-high, #F0F0F0);
+}
+
+.cockpit-tab-inactive {
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted, #8A8F98);
+}
+
+.cockpit-tab-inactive:hover {
+  color: var(--text-high, #F0F0F0);
+}
+
+.cockpit-card-clip {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+}
