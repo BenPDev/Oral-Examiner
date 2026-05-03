@@ -34,6 +34,32 @@ html, body, #root {
   color: var(--text-high);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+  scrollbar-width: thin;
+  scrollbar-color: #272b30 transparent;
+}
+
+/* ── SCROLLBAR MINIMALISTA ── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #272b30;
+  border-radius: 99px;
+  transition: background 200ms;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-red);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 button { font-family: inherit; }
