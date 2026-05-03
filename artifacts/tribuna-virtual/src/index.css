@@ -2456,6 +2456,45 @@ button { font-family: inherit; }
    HISTÓRICO PAGE
 ══════════════════════════════════════════════ */
 
+/* ── SKELETON LOADING ── */
+
+@keyframes skeleton-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
+
+.skeleton-card {
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-card--wide {
+  padding: 16px 20px;
+  margin-bottom: 2px;
+}
+
+.skeleton-line {
+  height: 12px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-mid) 25%,
+    var(--surface-high) 50%,
+    var(--surface-mid) 75%
+  );
+  background-size: 800px 100%;
+  animation: skeleton-shimmer 1.6s infinite linear;
+}
+
+.skeleton-line--short  { width: 35%; }
+.skeleton-line--medium { width: 55%; }
+.skeleton-line--long   { width: 80%; }
+
 .historico-empty {
   display: flex;
   flex-direction: column;

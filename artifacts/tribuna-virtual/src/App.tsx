@@ -2,6 +2,7 @@ import { Switch, Route } from 'wouter';
 import { useLocation } from 'wouter';
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './hooks/useAuth';
 import { AppShell } from './components/layout/AppShell';
@@ -12,6 +13,23 @@ import Perfil from './pages/Perfil';
 import SessionNew from './pages/SessionNew';
 import Session from './pages/Session';
 import Report from './pages/Report';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: true,
+    },
+  },
+});
+
+const pageVariants = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  exit:    { opacity: 0, y: -8 },
+};
+
+const pageTransition = { duration: 0.22, ease: [0.16, 1, 0.3, 1] as number[] };
 
 function ProtectedRoute({ component: Component, shell }: { component: React.ComponentType; shell?: boolean }) {
   const { session, loading } = useAuth();
@@ -47,20 +65,20 @@ function Router() {
     <AnimatePresence mode="wait">
       <motion.div
         key={location}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
+        variants={pageVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        transition={pageTransition}
+        style={{ minHeight: '100%' }}
       >
         <Switch>
           <Route path="/login"             component={Login} />
-          {/* Pages WITH sidebar */}
           <Route path="/dashboard"          component={() => <ProtectedRoute component={Dashboard}  shell />} />
           <Route path="/historico"          component={() => <ProtectedRoute component={Historico}  shell />} />
           <Route path="/perfil"             component={() => <ProtectedRoute component={Perfil}     shell />} />
           <Route path="/session/new"        component={() => <ProtectedRoute component={SessionNew} shell />} />
           <Route path="/session/:id/report" component={() => <ProtectedRoute component={Report}     shell />} />
-          {/* Session in progress — fullscreen, no sidebar */}
           <Route path="/session/:id"        component={() => <ProtectedRoute component={Session}    />} />
           <Route component={Login} />
         </Switch>
@@ -71,8 +89,10 @@ function Router() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Router />
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <Router />
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }

@@ -1,19 +1,32 @@
-import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { useAuth } from '../hooks/useAuth';
+import { useSessions, SessionRecord } from '../hooks/useSessions';
 import { ChevronRight, FileText } from 'lucide-react';
 
-interface SessionRecord {
-  id: string;
-  subject: string;
-  difficulty: string;
-  questions_count: number;
-  status: string;
-  created_at: string;
-  completed_at: string | null;
-  final_score: number | null;
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.07 } },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  show:   { opacity: 1, y:  0, transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] } },
+};
+
+const fadeIn = {
+  hidden: { opacity: 0 },
+  show:   { opacity: 1, transition: { duration: 0.35 } },
+};
+
+function SkeletonCard({ wide }: { wide?: boolean }) {
+  return (
+    <div className={`skeleton-card ${wide ? 'skeleton-card--wide' : ''}`} aria-hidden="true">
+      <div className="skeleton-line skeleton-line--short" />
+      <div className="skeleton-line skeleton-line--long" />
+    </div>
+  );
 }
 
 function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
@@ -34,7 +47,7 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
   const trend = scored.length >= 2 ? last - scored[scored.length - 2].score : 0;
 
   return (
-    <div className="chart-section">
+    <motion.div className="chart-section" variants={fadeUp}>
       <h3 className="section-title">Evolução de Desempenho</h3>
       <div className="chart-card">
         <div className="score-chart-wrapper">
@@ -72,7 +85,7 @@ function ScoreChart({ sessions }: { sessions: SessionRecord[] }) {
           </ResponsiveContainer>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -87,91 +100,103 @@ function ScoreBadge({ score }: { score: number | null | undefined }) {
 }
 
 export default function Dashboard() {
-  const { session } = useAuth();
+  const { user } = useAuth();
   const [, navigate] = useLocation();
-  const [sessions, setSessions] = useState<SessionRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: sessions = [], isLoading, isError } = useSessions();
 
-  useEffect(() => {
-    if (!session) return;
-    fetch('/api/sessions', { headers: { Authorization: `Bearer ${session.access_token}` } })
-      .then(r => r.json())
-      .then(data => setSessions(Array.isArray(data) ? data : []))
-      .catch(() => setSessions([]))
-      .finally(() => setLoading(false));
-  }, [session]);
-
-  const completedSessions = sessions.filter(s => s.status === 'completed');
-  const scoredSessions = completedSessions.filter(s => s.final_score !== null);
-  const avgScore = scoredSessions.length > 0
+  const completedSessions  = sessions.filter(s => s.status === 'completed');
+  const scoredSessions     = completedSessions.filter(s => s.final_score !== null);
+  const avgScore           = scoredSessions.length > 0
     ? (scoredSessions.reduce((sum, s) => sum + (s.final_score ?? 0), 0) / scoredSessions.length).toFixed(1)
     : '—';
-
-  const recentSessions = sessions.slice(0, 5);
+  const recentSessions     = sessions.slice(0, 5);
+  const displayName        = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Candidato';
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-      <div className="dashboard-welcome">
-        <h2 className="dashboard-title">Bem-vindo, Candidato</h2>
+    <motion.div variants={container} initial="hidden" animate="show">
+
+      {/* Welcome */}
+      <motion.div className="dashboard-welcome" variants={fadeUp}>
+        <h2 className="dashboard-title">Bem-vindo, {displayName}</h2>
         <p className="dashboard-subtitle">Prepare-se para a banca. Cada simulação conta.</p>
-      </div>
+      </motion.div>
 
       {/* Stats */}
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-value">{loading ? '—' : sessions.length}</div>
-          <div className="stat-label">Simulações</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{loading ? '—' : completedSessions.length}</div>
-          <div className="stat-label">Concluídas</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value" style={{
-            color: avgScore !== '—'
-              ? (parseFloat(avgScore) >= 7 ? '#2D9B5A' : parseFloat(avgScore) >= 5 ? '#F4A261' : '#E63946')
-              : undefined,
-          }}>
-            {loading ? '—' : avgScore}
-          </div>
-          <div className="stat-label">Média de Notas</div>
-        </div>
-      </div>
+      {isLoading ? (
+        <motion.div className="stats-grid" variants={fadeIn}>
+          <SkeletonCard /><SkeletonCard /><SkeletonCard />
+        </motion.div>
+      ) : (
+        <motion.div className="stats-grid" variants={container}>
+          {[
+            { value: sessions.length,           label: 'Simulações'    },
+            { value: completedSessions.length,   label: 'Concluídas'   },
+            { value: avgScore,                   label: 'Média de Notas',
+              color: avgScore !== '—'
+                ? (parseFloat(avgScore) >= 7 ? '#2D9B5A' : parseFloat(avgScore) >= 5 ? '#F4A261' : '#E63946')
+                : undefined },
+          ].map(stat => (
+            <motion.div key={stat.label} className="stat-card" variants={fadeUp}>
+              <div className="stat-value" style={stat.color ? { color: stat.color } : {}}>
+                {stat.value}
+              </div>
+              <div className="stat-label">{stat.label}</div>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
 
       {/* CTA */}
-      <div className="new-session-section">
+      <motion.div className="new-session-section" variants={fadeUp}>
         <motion.button
           className="btn-start-session cursor-pointer"
           onClick={() => navigate('/session/new')}
-          whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+          whileHover={{ scale: 1.02, boxShadow: '0 0 32px rgba(230,57,70,0.25)' }}
+          whileTap={{ scale: 0.97 }}
+          transition={{ duration: 0.2 }}
         >
           <span className="btn-start-icon">▶</span>
           Iniciar Nova Simulação
         </motion.button>
-      </div>
+      </motion.div>
+
+      {/* Error state */}
+      {isError && (
+        <motion.div className="form-error" variants={fadeUp}>
+          Não foi possível carregar os dados. Tente recarregar a página.
+        </motion.div>
+      )}
 
       {/* Evolution chart */}
-      {!loading && scoredSessions.length >= 2 && <ScoreChart sessions={sessions} />}
+      {!isLoading && scoredSessions.length >= 2 && <ScoreChart sessions={sessions} />}
 
       {/* Recent sessions */}
-      {!loading && recentSessions.length > 0 && (
-        <div className="history-section">
+      {isLoading ? (
+        <motion.div className="history-section" variants={fadeIn}>
+          <div className="section-title-row">
+            <div className="skeleton-line skeleton-line--medium" style={{ width: 140 }} />
+          </div>
+          <div className="sessions-list">
+            {[0, 1, 2].map(i => <SkeletonCard key={i} wide />)}
+          </div>
+        </motion.div>
+      ) : recentSessions.length > 0 ? (
+        <motion.div className="history-section" variants={fadeUp}>
           <div className="section-title-row">
             <h3 className="section-title">Sessões Recentes</h3>
             <button className="section-link cursor-pointer" onClick={() => navigate('/historico')}>
               Ver tudo <ChevronRight size={13} />
             </button>
           </div>
-          <div className="sessions-list">
-            {recentSessions.map((s, i) => {
+          <motion.div className="sessions-list" variants={container}>
+            {recentSessions.map(s => {
               const isCompleted = s.status === 'completed';
               return (
                 <motion.div
                   key={s.id}
                   className={`session-card ${isCompleted ? 'session-card--clickable' : ''}`}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.04 }}
+                  variants={fadeUp}
+                  whileHover={isCompleted ? { x: 4, transition: { duration: 0.15 } } : {}}
                   onClick={() => isCompleted && navigate(`/session/${s.id}/report`)}
                 >
                   <div className="session-card-left">
@@ -195,8 +220,21 @@ export default function Dashboard() {
                 </motion.div>
               );
             })}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
+      ) : (
+        <motion.div className="historico-empty" variants={fadeUp}>
+          <motion.div
+            animate={{ opacity: [0.4, 0.7, 0.4] }}
+            transition={{ duration: 3, repeat: Infinity }}
+          >
+            ⚖
+          </motion.div>
+          <p>Nenhuma simulação ainda.</p>
+          <button className="btn-primary cursor-pointer" style={{ marginTop: 16, maxWidth: 240 }} onClick={() => navigate('/session/new')}>
+            Iniciar primeira simulação
+          </button>
+        </motion.div>
       )}
     </motion.div>
   );
