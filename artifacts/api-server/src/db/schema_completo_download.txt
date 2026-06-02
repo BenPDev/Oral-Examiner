@@ -1,13 +1,13 @@
 -- =============================================================================
--- TRIBUNA VIRTUAL — SCHEMA COMPLETO v2.1
--- Execute este arquivo inteiro no Supabase SQL Editor.
--- Inclui: schema original + banco de questões curadas + sistema Leitner.
--- ORDEM CORRIGIDA: question_bank criada ANTES de questions (FK dependency).
+-- TRIBUNA VIRTUAL — SCHEMA COMPLETO v2.2
+-- Execute este arquivo no Supabase SQL Editor (botão "Run All").
+-- Funciona tanto em banco NOVO quanto em banco EXISTENTE (IF NOT EXISTS / ON CONFLICT).
 -- =============================================================================
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 1 — PERFIL DO USUÁRIO
+-- PASSO 1 — TABELA DE PERFIL DO USUÁRIO
+-- (referencia auth.users, que já existe no Supabase)
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.users (
@@ -21,29 +21,24 @@ CREATE TABLE IF NOT EXISTS public.users (
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 2 — BANCO DE QUESTÕES CURADAS
--- (criada ANTES de questions, pois questions tem FK para cá)
+-- PASSO 2 — BANCO DE QUESTÕES CURADAS
+-- (criada ANTES de questions, pois questions tem FK referenciando esta tabela)
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.question_bank (
   id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
-
   discipline       TEXT         NOT NULL,
   topic            TEXT         NOT NULL,
-
   question_text    TEXT         NOT NULL,
   reference_answer TEXT         NOT NULL,
   keywords         TEXT[]       DEFAULT '{}',
-
   source           TEXT,
   source_banca     TEXT,
   source_year      SMALLINT,
-
-  active           BOOLEAN      DEFAULT TRUE,
-  created_at       TIMESTAMPTZ  DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ  DEFAULT NOW(),
-
-  CONSTRAINT discipline_check CHECK (discipline IN (
+  active           BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CONSTRAINT question_bank_discipline_check CHECK (discipline IN (
     'Direito Penal',
     'Direito Processual Penal',
     'Direito Constitucional',
@@ -58,7 +53,7 @@ CREATE TABLE IF NOT EXISTS public.question_bank (
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 3 — SESSÕES, QUESTÕES, TURNOS, AVALIAÇÕES
+-- PASSO 3 — SESSÕES DE SIMULAÇÃO
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.sessions (
@@ -71,8 +66,14 @@ CREATE TABLE IF NOT EXISTS public.sessions (
                                CHECK (status IN ('in_progress', 'completed', 'cancelled')),
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
   completed_at    TIMESTAMPTZ,
-  discipline      TEXT         -- NULL = sessão gerada por IA (sem banco curado)
+  discipline      TEXT
 );
+
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- PASSO 4 — QUESTÕES GERADAS POR SESSÃO
+-- (referencia question_bank — por isso question_bank vem antes)
+-- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.questions (
   id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -88,6 +89,11 @@ CREATE TABLE IF NOT EXISTS public.questions (
   UNIQUE(session_id, order_index)
 );
 
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- PASSO 5 — TURNOS DE RESPOSTA ORAL
+-- ═════════════════════════════════════════════════════════════════════════════
+
 CREATE TABLE IF NOT EXISTS public.turns (
   id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id    UUID         NOT NULL REFERENCES public.sessions(id) ON DELETE CASCADE,
@@ -99,6 +105,11 @@ CREATE TABLE IF NOT EXISTS public.turns (
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
   UNIQUE(session_id, turn_number)
 );
+
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- PASSO 6 — AVALIAÇÕES GERADAS PELA IA
+-- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.evaluations (
   id               UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -114,35 +125,31 @@ CREATE TABLE IF NOT EXISTS public.evaluations (
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 4 — PROGRESSO LEITNER
--- score < 5 → bucket 1 (+1 dia) | 5–7.4 → bucket 2 (+3 dias) | ≥7.5 → bucket 3 (+7 dias)
+-- PASSO 7 — PROGRESSO LEITNER POR CANDIDATO
+-- score < 5 → bucket 1 (revisão em +1 dia)
+-- 5 <= score < 7.5 → bucket 2 (revisão em +3 dias)
+-- score >= 7.5 → bucket 3 (revisão em +7 dias)
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.user_question_progress (
   id               UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
-
   user_id          UUID          NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   question_id      UUID          NOT NULL REFERENCES public.question_bank(id) ON DELETE CASCADE,
-
   bucket           SMALLINT      NOT NULL DEFAULT 1 CHECK (bucket BETWEEN 1 AND 3),
   status           TEXT          NOT NULL DEFAULT 'wrong'
                                  CHECK (status IN ('wrong', 'improving', 'correct')),
-
   last_score       DECIMAL(4,2)  CHECK (last_score BETWEEN 0 AND 10),
   attempts         INTEGER       NOT NULL DEFAULT 0,
-
   next_review_at   TIMESTAMPTZ,
   last_reviewed_at TIMESTAMPTZ,
-
-  created_at       TIMESTAMPTZ   DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ   DEFAULT NOW(),
-
+  created_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
   UNIQUE (user_id, question_id)
 );
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 5 — MATÉRIAS (tabela de referência / dropdown)
+-- PASSO 8 — MATÉRIAS (tabela de referência / dropdown na config de sessão)
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.disciplines (
@@ -155,7 +162,7 @@ CREATE TABLE IF NOT EXISTS public.disciplines (
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 6 — VIEW: performance agregada por matéria
+-- PASSO 9 — VIEW: performance agregada por matéria
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE VIEW public.discipline_stats AS
@@ -175,7 +182,7 @@ GROUP BY uqp.user_id, qb.discipline;
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 7 — ROW LEVEL SECURITY
+-- PASSO 10 — ROW LEVEL SECURITY (ativar em todas as tabelas)
 -- ═════════════════════════════════════════════════════════════════════════════
 
 ALTER TABLE public.users                  ENABLE ROW LEVEL SECURITY;
@@ -187,35 +194,56 @@ ALTER TABLE public.question_bank          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_question_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.disciplines            ENABLE ROW LEVEL SECURITY;
 
--- Remove políticas antigas antes de recriar (idempotente)
-DROP POLICY IF EXISTS "users_all_own"       ON public.users;
-DROP POLICY IF EXISTS "sessions_all_own"    ON public.sessions;
-DROP POLICY IF EXISTS "questions_all_own"   ON public.questions;
-DROP POLICY IF EXISTS "turns_all_own"       ON public.turns;
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- PASSO 11 — POLÍTICAS RLS
+-- DROP IF EXISTS antes de cada CREATE para ser idempotente
+-- ═════════════════════════════════════════════════════════════════════════════
+
+-- users
+DROP POLICY IF EXISTS "users_all_own" ON public.users;
+CREATE POLICY "users_all_own" ON public.users
+  FOR ALL USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+
+-- sessions
+DROP POLICY IF EXISTS "sessions_all_own" ON public.sessions;
+CREATE POLICY "sessions_all_own" ON public.sessions
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- questions
+DROP POLICY IF EXISTS "questions_all_own" ON public.questions;
+CREATE POLICY "questions_all_own" ON public.questions
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- turns
+DROP POLICY IF EXISTS "turns_all_own" ON public.turns;
+CREATE POLICY "turns_all_own" ON public.turns
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- evaluations
 DROP POLICY IF EXISTS "evaluations_all_own" ON public.evaluations;
-DROP POLICY IF EXISTS "uqp_all_own"         ON public.user_question_progress;
-DROP POLICY IF EXISTS "qbank_read_public"   ON public.question_bank;
-DROP POLICY IF EXISTS "qbank_service_write" ON public.question_bank;
-DROP POLICY IF EXISTS "disciplines_read"    ON public.disciplines;
+CREATE POLICY "evaluations_all_own" ON public.evaluations
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
--- Tabelas do usuário: acesso apenas ao próprio dono
-CREATE POLICY "users_all_own"       ON public.users                  FOR ALL USING (auth.uid() = id)         WITH CHECK (auth.uid() = id);
-CREATE POLICY "sessions_all_own"    ON public.sessions               FOR ALL USING (auth.uid() = user_id)    WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "questions_all_own"   ON public.questions              FOR ALL USING (auth.uid() = user_id)    WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "turns_all_own"       ON public.turns                  FOR ALL USING (auth.uid() = user_id)    WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "evaluations_all_own" ON public.evaluations            FOR ALL USING (auth.uid() = user_id)    WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "uqp_all_own"         ON public.user_question_progress FOR ALL USING (auth.uid() = user_id)    WITH CHECK (auth.uid() = user_id);
+-- user_question_progress
+DROP POLICY IF EXISTS "uqp_all_own" ON public.user_question_progress;
+CREATE POLICY "uqp_all_own" ON public.user_question_progress
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
--- Banco de questões: leitura pública (anon + autenticado), escrita via service role
-CREATE POLICY "qbank_read_public"   ON public.question_bank FOR SELECT USING (active = TRUE);
-CREATE POLICY "qbank_service_write" ON public.question_bank FOR ALL   USING (auth.role() = 'service_role');
+-- question_bank: leitura pública para questões ativas
+-- (escrita é feita pelo service_role que bypassa RLS automaticamente)
+DROP POLICY IF EXISTS "qbank_read_public" ON public.question_bank;
+CREATE POLICY "qbank_read_public" ON public.question_bank
+  FOR SELECT USING (active = TRUE);
 
--- Matérias: leitura pública (sem auth, usado na tela de configuração de sessão)
-CREATE POLICY "disciplines_read"    ON public.disciplines   FOR SELECT USING (TRUE);
+-- disciplines: leitura pública sem autenticação
+DROP POLICY IF EXISTS "disciplines_read" ON public.disciplines;
+CREATE POLICY "disciplines_read" ON public.disciplines
+  FOR SELECT USING (TRUE);
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 8 — TRIGGER: auto-criar perfil ao cadastrar usuário
+-- PASSO 12 — FUNÇÃO + TRIGGER: auto-criar perfil ao cadastrar usuário
 -- ═════════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -235,7 +263,7 @@ CREATE TRIGGER on_auth_user_created
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 9 — STORAGE BUCKET (áudios das sessões)
+-- PASSO 13 — STORAGE BUCKET para áudios das sessões
 -- ═════════════════════════════════════════════════════════════════════════════
 
 INSERT INTO storage.buckets (id, name, public)
@@ -243,14 +271,13 @@ VALUES ('simulations', 'simulations', false)
 ON CONFLICT (id) DO NOTHING;
 
 DROP POLICY IF EXISTS "simulations_upload" ON storage.objects;
-DROP POLICY IF EXISTS "simulations_read"   ON storage.objects;
-
 CREATE POLICY "simulations_upload" ON storage.objects
   FOR INSERT WITH CHECK (
     bucket_id = 'simulations'
     AND auth.uid()::text = (storage.foldername(name))[1]
   );
 
+DROP POLICY IF EXISTS "simulations_read" ON storage.objects;
 CREATE POLICY "simulations_read" ON storage.objects
   FOR SELECT USING (
     bucket_id = 'simulations'
@@ -259,13 +286,20 @@ CREATE POLICY "simulations_read" ON storage.objects
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 10 — ÍNDICES
+-- PASSO 14 — ÍNDICES DE PERFORMANCE
 -- ═════════════════════════════════════════════════════════════════════════════
 
-CREATE INDEX IF NOT EXISTS idx_sessions_user_id        ON public.sessions(user_id);
-CREATE INDEX IF NOT EXISTS idx_questions_session_id    ON public.questions(session_id);
-CREATE INDEX IF NOT EXISTS idx_turns_session_id        ON public.turns(session_id);
-CREATE INDEX IF NOT EXISTS idx_evaluations_session_id  ON public.evaluations(session_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id
+  ON public.sessions(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_questions_session_id
+  ON public.questions(session_id);
+
+CREATE INDEX IF NOT EXISTS idx_turns_session_id
+  ON public.turns(session_id);
+
+CREATE INDEX IF NOT EXISTS idx_evaluations_session_id
+  ON public.evaluations(session_id);
 
 CREATE INDEX IF NOT EXISTS idx_sessions_discipline
   ON public.sessions(user_id, discipline)
@@ -291,28 +325,30 @@ CREATE INDEX IF NOT EXISTS idx_uqp_next_review
 CREATE INDEX IF NOT EXISTS idx_uqp_status
   ON public.user_question_progress(user_id, status);
 
-CREATE INDEX IF NOT EXISTS questions_bank_question_id_idx
+CREATE INDEX IF NOT EXISTS idx_questions_bank_question_id
   ON public.questions(bank_question_id)
   WHERE bank_question_id IS NOT NULL;
 
 
 -- ═════════════════════════════════════════════════════════════════════════════
--- PARTE 11 — SEED: matérias disponíveis
+-- PASSO 15 — SEED: 9 matérias disponíveis
 -- ═════════════════════════════════════════════════════════════════════════════
 
 INSERT INTO public.disciplines (slug, label, description, icon, sort_order) VALUES
-  ('Direito Penal',             'Direito Penal',             'Crimes, penas, causas excludentes, tipicidade, STF/STJ',                 '⚖️', 1),
-  ('Direito Processual Penal',  'Direito Processual Penal',  'Inquérito, prisões, provas, recursos, acordo de não persecução',         '🔍', 2),
-  ('Direito Constitucional',    'Direito Constitucional',    'Direitos fundamentais, controle de constitucionalidade, STF',            '📜', 3),
+  ('Direito Penal',             'Direito Penal',             'Crimes, penas, causas excludentes, tipicidade, STF/STJ',                 '⚖️',  1),
+  ('Direito Processual Penal',  'Direito Processual Penal',  'Inquérito, prisões, provas, recursos, acordo de não persecução',         '🔍',  2),
+  ('Direito Constitucional',    'Direito Constitucional',    'Direitos fundamentais, controle de constitucionalidade, STF',            '📜',  3),
   ('Direito Administrativo',    'Direito Administrativo',    'Atos administrativos, improbidade, responsabilidade civil do Estado',    '🏛️', 4),
-  ('Direito Civil',             'Direito Civil',             'Pessoa, família, contratos, responsabilidade civil',                     '⚡', 5),
-  ('Direitos Humanos',          'Direitos Humanos',          'Tratados internacionais, Corte IDH, controle de convencionalidade',      '🌐', 6),
-  ('Medicina Legal',            'Medicina Legal',            'Tanatologia, lesionologia, sexologia forense, exames periciais',         '🔬', 7),
-  ('Criminologia',              'Criminologia',              'Teorias criminológicas, vitimologia, política criminal',                 '🧠', 8),
-  ('Legislação Penal Especial', 'Legislação Penal Especial', 'Lei de Drogas, ECA, Maria da Penha, Estatuto do Desarmamento',          '📋', 9)
+  ('Direito Civil',             'Direito Civil',             'Pessoa, família, contratos, responsabilidade civil',                     '⚡',  5),
+  ('Direitos Humanos',          'Direitos Humanos',          'Tratados internacionais, Corte IDH, controle de convencionalidade',      '🌐',  6),
+  ('Medicina Legal',            'Medicina Legal',            'Tanatologia, lesionologia, sexologia forense, exames periciais',         '🔬',  7),
+  ('Criminologia',              'Criminologia',              'Teorias criminológicas, vitimologia, política criminal',                 '🧠',  8),
+  ('Legislação Penal Especial', 'Legislação Penal Especial', 'Lei de Drogas, ECA, Maria da Penha, Estatuto do Desarmamento',          '📋',  9)
 ON CONFLICT (slug) DO NOTHING;
 
 
 -- =============================================================================
--- FIM DO SCHEMA — Tribuna Virtual v2.1
+-- FIM — Tribuna Virtual v2.2
+-- Tabelas criadas: users, question_bank, sessions, questions, turns,
+--                  evaluations, user_question_progress, disciplines
 -- =============================================================================
