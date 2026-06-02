@@ -77,13 +77,25 @@ router.get('/', async (req: Request, res: Response) => {
   const { user, supabase } = auth;
 
   try {
-    const [sessionsResult, evalsResult] = await Promise.all([
-      supabase
+    // Try with discipline column; fall back gracefully if migration hasn't been run yet
+    let sessionsResult = await supabase
+      .from('sessions')
+      .select('id, subject, discipline, difficulty, questions_count, status, created_at, completed_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    // discipline column doesn't exist yet (migration not run) — retry without it
+    if (sessionsResult.error && (sessionsResult.error as any).code === '42703') {
+      sessionsResult = await supabase
         .from('sessions')
-        .select('id, subject, discipline, difficulty, questions_count, status, created_at, completed_at')
+        .select('id, subject, difficulty, questions_count, status, created_at, completed_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(50),
+        .limit(50);
+    }
+
+    const [evalsResult] = await Promise.all([
       supabase
         .from('evaluations')
         .select('session_id, final_score')

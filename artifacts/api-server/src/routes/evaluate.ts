@@ -130,10 +130,14 @@ router.post('/', async (req: Request, res: Response) => {
       .select('discipline')
       .eq('id', session_id)
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (sessionErr) throw sessionErr;
-    const isCurated = !!sessionRow?.discipline;
+    if (!sessionRow) {
+      res.status(404).json({ error: 'Session not found' });
+      return;
+    }
+    const isCurated = !!sessionRow.discipline;
 
     // ── 2. Load turns + questions ─────────────────────────────────────────────
     const [{ data: turns }, { data: questions }] = await Promise.all([
