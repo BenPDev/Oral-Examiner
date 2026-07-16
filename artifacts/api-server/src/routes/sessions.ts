@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { authenticateRequest } from '../lib/supabase-server';
+import { authenticateRequest, createServiceClient } from '../lib/supabase-server';
 
 const router = Router();
 
@@ -8,11 +8,13 @@ const router = Router();
 router.get('/:id/evaluation', async (req: Request, res: Response) => {
   const auth = await authenticateRequest(req.headers.authorization);
   if (auth.error) { res.status(401).json({ error: auth.error }); return; }
-  const { user, supabase } = auth;
+  const { user } = auth;
   const sessionId = req.params.id;
 
   try {
-    const { data, error } = await supabase
+    // Use service role to bypass RLS (safe: explicit user_id filter below)
+    const svc = createServiceClient();
+    const { data, error } = await svc
       .from('evaluations')
       .select('final_score, overall_feedback, insights, turns_analysis, raw_response')
       .eq('session_id', sessionId)
@@ -21,8 +23,15 @@ router.get('/:id/evaluation', async (req: Request, res: Response) => {
       .limit(1)
       .maybeSingle();
 
-    if (error) throw error;
-    if (!data) { res.status(404).json({ error: 'Evaluation not found' }); return; }
+    if (error) {
+      req.log.error({ err: error, session_id: sessionId }, '[evaluation] db error');
+      throw error;
+    }
+    if (!data) {
+      req.log.info({ session_id: sessionId, user_id: user.id }, '[evaluation] not found in db');
+      res.status(404).json({ error: 'Evaluation not found' });
+      return;
+    }
 
     req.log.info({ session_id: sessionId }, '[evaluation] served from db');
 

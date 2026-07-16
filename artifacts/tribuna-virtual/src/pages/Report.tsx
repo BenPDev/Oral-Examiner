@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useLocation } from 'wouter';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Zap, ListTodo, BookOpen, Target, CalendarDays,
@@ -700,6 +701,7 @@ export default function Report() {
   const { id: sessionId } = useParams<{ id: string }>();
   const [, navigate]       = useLocation();
   const { session }        = useAuth();
+  const queryClient        = useQueryClient();
   const invalidateSessions = useInvalidateSessions();
 
   const { data: cachedEval, isLoading: cacheLoading, error: cacheError } = useEvaluation(sessionId);
@@ -709,7 +711,9 @@ export default function Report() {
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError]     = useState<string | null>(null);
   const [leitnerSynced, setLeitnerSynced] = useState(false);
-  const leitnerSyncedRef = useRef(false);
+  const leitnerSyncedRef  = useRef(false);
+  // sessionStorage lock prevents re-generation across remounts and HMR
+  const LOCK_KEY = `tv-evaluating-${sessionId}`;
 
   const syncLeitner = useCallback(async (evaluation: Evaluation) => {
     if (!session || !sessionId || leitnerSyncedRef.current) return;
@@ -748,8 +752,12 @@ export default function Report() {
   }, [session, sessionId]);
 
   useEffect(() => {
+    // Only generate if: DB fetch done, no eval in DB or cache, session ready
     if (cacheLoading || cachedEval !== null || !session || !sessionId) return;
-    let cancelled = false;
+    // sessionStorage lock: survives remounts (Strict Mode, HMR, fast navigation)
+    if (sessionStorage.getItem(LOCK_KEY) === 'true') return;
+
+    sessionStorage.setItem(LOCK_KEY, 'true');
     setGenerating(true);
 
     fetch('/api/evaluate', {
@@ -759,19 +767,21 @@ export default function Report() {
     })
       .then(r => { if (!r.ok) throw new Error(`Erro ${r.status}`); return r.json(); })
       .then(data => {
-        if (cancelled) return;
         if (data.error) throw new Error(data.error);
-        const withAgenda = { ...data, study_agenda: data.study_agenda ?? [] };
+        const withAgenda: Evaluation = { ...data, study_agenda: data.study_agenda ?? [] };
+        // Populate React Query cache so future in-session navigations are instant
+        queryClient.setQueryData(['evaluation', sessionId], withAgenda);
         setGenerated(withAgenda);
         invalidateSessions();
         syncLeitner(withAgenda);
       })
-      .catch(err => { if (!cancelled) setGenError(err.message); })
-      .finally(() => { if (!cancelled) setGenerating(false); });
-
-    return () => { cancelled = true; };
+      .catch(err => { setGenError(err.message); })
+      .finally(() => {
+        sessionStorage.removeItem(LOCK_KEY);
+        setGenerating(false);
+      });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheLoading, cachedEval, sessionId, session?.access_token]);
+  }, [cacheLoading, cachedEval, sessionId, session?.access_token, LOCK_KEY]);
 
   useEffect(() => {
     if (cachedEval) syncLeitner(cachedEval);
