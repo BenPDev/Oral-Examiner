@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { generateObject } from 'ai';
 import { google } from '@ai-sdk/google';
 import { z } from 'zod';
-import { authenticateRequest } from '../lib/supabase-server';
+import { authenticateRequest, createServiceClient } from '../lib/supabase-server';
 
 const router = Router();
 
@@ -207,11 +207,14 @@ router.post('/', async (req: Request, res: Response) => {
       prompt,
     });
 
-    // ── 6. Persist ────────────────────────────────────────────────────────────
-    const { data: existing } = await supabase
+    // ── 6. Persist (service role bypasses RLS/FK user sync issues) ───────────
+    const svc = createServiceClient();
+
+    const { data: existing } = await svc
       .from('evaluations')
       .select('id')
       .eq('session_id', session_id)
+      .eq('user_id', user.id)
       .maybeSingle();
 
     const evalPayload = {
@@ -223,21 +226,39 @@ router.post('/', async (req: Request, res: Response) => {
     };
 
     if (existing?.id) {
-      await supabase.from('evaluations').update(evalPayload).eq('id', existing.id);
+      const { error: updateErr } = await svc
+        .from('evaluations')
+        .update(evalPayload)
+        .eq('id', existing.id);
+      if (updateErr) {
+        req.log.error({ err: updateErr, session_id }, '[evaluate] failed to update evaluation');
+        throw updateErr;
+      }
     } else {
-      await supabase.from('evaluations').insert({
-        id:         crypto.randomUUID(),
-        session_id,
-        user_id:    user.id,
-        ...evalPayload,
-      });
+      const { error: insertErr } = await svc
+        .from('evaluations')
+        .insert({
+          id:         crypto.randomUUID(),
+          session_id,
+          user_id:    user.id,
+          ...evalPayload,
+        });
+      if (insertErr) {
+        req.log.error({ err: insertErr, session_id }, '[evaluate] failed to insert evaluation');
+        throw insertErr;
+      }
     }
 
-    await supabase.from('sessions').update({
-      status:       'completed',
-      completed_at: new Date().toISOString(),
-    }).eq('id', session_id);
+    const { error: statusErr } = await svc
+      .from('sessions')
+      .update({ status: 'completed', completed_at: new Date().toISOString() })
+      .eq('id', session_id);
+    if (statusErr) {
+      req.log.warn({ err: statusErr, session_id }, '[evaluate] failed to update session status');
+      // non-fatal: report is still saved, just status wasn't updated
+    }
 
+    req.log.info({ session_id, final_score: object.final_score }, '[evaluate] persisted successfully');
     res.json(object);
   } catch (error: any) {
     req.log.error({ err: error }, '[evaluate] error');
