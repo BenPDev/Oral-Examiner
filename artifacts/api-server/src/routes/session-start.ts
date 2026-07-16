@@ -8,7 +8,7 @@ const router = Router();
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DB_DIFFICULTIES = ['Padrão', 'Difícil', 'Banca Real'] as const;
+const DB_DIFFICULTIES = ['Padrao', 'Dificil', 'Banca Real'] as const;
 type DbDifficulty = typeof DB_DIFFICULTIES[number];
 
 const questionBankSchema = z.object({
@@ -16,13 +16,13 @@ const questionBankSchema = z.object({
     question_text: z.string(),
     ideal_answer: z.string(),
     topic: z.string(),
-    difficulty: z.enum(['Padrão', 'Difícil', 'Banca Real']),
+    difficulty: z.enum(['Padrao', 'Dificil', 'Banca Real']),
   }))
 });
 
 const difficultyPromptMap: Record<DbDifficulty, string> = {
-  'Padrão':     'médio',
-  'Difícil':    'difícil',
+  'Padrao':     'médio',
+  'Dificil':    'difícil',
   'Banca Real': 'banca real — questões abertas exigentes com fundamentação detalhada',
 };
 
@@ -38,16 +38,16 @@ function normalizeDifficulty(raw: unknown): DbDifficulty | null {
   if (typeof raw !== 'string') return null;
   const upper = raw.trim();
   const exactMap: Record<string, DbDifficulty> = {
-    'Padrão':     'Padrão',
-    'Padrao':     'Padrão',
-    'padrao':     'Padrão',
-    'facil':      'Padrão',
-    'Facil':      'Padrão',
-    'Difícil':    'Difícil',
-    'Dificil':    'Difícil',
-    'dificil':    'Difícil',
-    'medio':      'Difícil',
-    'Medio':      'Difícil',
+    'Padrão':     'Padrao',
+    'Padrao':     'Padrao',
+    'padrao':     'Padrao',
+    'facil':      'Padrao',
+    'Facil':      'Padrao',
+    'Difícil':    'Dificil',
+    'Dificil':    'Dificil',
+    'dificil':    'Dificil',
+    'medio':      'Dificil',
+    'Medio':      'Dificil',
     'Banca Real': 'Banca Real',
     'banca real': 'Banca Real',
   };
@@ -166,7 +166,7 @@ router.post('/', async (req: Request, res: Response) => {
           user_id:       user.id,
           subject:       discipline,
           discipline:    discipline,
-          difficulty:    'Padrão',
+          difficulty:    'Padrao',
           questions_count: bankQs.length,
         })
         .select()
@@ -181,7 +181,7 @@ router.post('/', async (req: Request, res: Response) => {
         question_text:    q.question_text,
         ideal_answer:     q.reference_answer,
         topic:            q.topic,
-        difficulty:       'Padrão' as const,
+        difficulty:       'Padrao' as const,
         order_index:      idx + 1,
         bank_question_id: q.id,   // link to origin in question_bank for evaluation enrichment
       }));
@@ -249,7 +249,7 @@ Estilo da banca: ${bancaInstruction}
 Cada questao deve ter uma resposta-modelo (ideal_answer) completa baseada na legislacao brasileira.
 As questoes NAO devem se repetir e devem cobrir diferentes topicos dentro do tema.
 
-IMPORTANTE: o campo difficulty de cada questao no JSON deve ser exatamente um destes valores: "Padrão", "Difícil", "Banca Real".`,
+IMPORTANTE: o campo difficulty de cada questao no JSON deve ser exatamente um destes valores: "Padrao", "Dificil", "Banca Real".`,
     });
 
     req.log.info({ difficulty, banca }, '[session-start] inserting ai session');
